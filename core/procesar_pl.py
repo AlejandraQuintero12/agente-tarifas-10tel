@@ -1,0 +1,62 @@
+"""core/procesar_pl.py — Procesa un PL de proveedor: extrae su dial peer de la
+base, corre mvts_rate_changes y devuelve el resumen + los 3 archivos resultantes."""
+import os, re, sys, glob, subprocess, unicodedata, datetime as dt
+import pandas as pd
+import pyarrow.dataset as ds
+
+BASE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "02_base_tarifas")
+KB      = os.path.join(BASE_DIR, "Base de conocimiento del sistema.xlsx")
+ENTRADA = os.path.join(BASE_DIR, "01_entrada")
+SALIDA  = os.path.join(BASE_DIR, "salida")
+PARQUET = os.path.join(BASE_DIR, "base_consulta.parquet")
+SCRIPT  = os.path.join(BASE_DIR, "mvts_rate_changes.py")
+
+def _norm(s):
+    s = unicodedata.normalize("NFKD", str(s)).encode("ascii","ignore").decode().upper()
+    return re.sub(r"\s+"," ", s).strip()
+
+def vendors_base():
+    return sorted(set(ds.dataset(PARQUET).to_table(columns=["vendor"]).column("vendor").to_pylist()))
+
+def resolver_proveedor(texto):
+    vn = _norm(texto); vs = vendors_base()
+    ex = [v for v in vs if _norm(v) == vn]
+    if ex: return ex
+    qt = set(vn.split())
+    sub = [v for v in vs if qt and qt.issubset(set(_norm(v).split()))]
+    if sub: return sub
+    return [v for v in vs if vn and (vn in _norm(v) or _norm(v) in vn)]
+
+def extraer_dialpeer(vendor, out_csv):
+    if os.path.exists(out_csv): os.remove(out_csv)
+    first = True
+    for f in sorted(glob.glob(os.path.join(BASE_DIR, "dial_peer_*.csv"))):
+        for ch in pd.read_csv(f, dtype=str, chunksize=200000, na_filter=False):
+            m = ch[ch["Vendor"] == vendor]
+            if len(m):
+                m.to_csv(out_csv, mode="a", index=False, header=first); first = False
+    return not first
+
+def procesar(pl_path, proveedor, tag=None):
+    os.makedirs(ENTRADA, exist_ok=True); os.makedirs(SALIDA, exist_ok=True)
+    cands = resolver_proveedor(proveedor)
+    if not cands:
+        return {"ok": False, "error": f"No encontré el proveedor '{proveedor}' en la base."}
+    ex = [c for c in cands if _norm(c) == _norm(proveedor)]
+    if len(cands) > 1 and not ex:
+        return {"ok": False, "candidatos": cands[:8]}
+    vendor = ex[0] if ex else cands[0]
+    dp = os.path.join(ENTRADA, "_dialpeer_tmp.csv")
+    if not extraer_dialpeer(vendor, dp):
+        return {"ok": False, "error": f"El proveedor '{vendor}' no tiene filas en la base."}
+    tag = tag or re.sub(r"[^A-Za-z0-9]+", "_", vendor).strip("_").upper()
+    cmd = [sys.executable, "-I", SCRIPT, "--pl", pl_path, "--dialpeer", dp,
+           "--kb", KB, "--provider", vendor, "--tag", tag, "--outdir", SALIDA]
+    r = subprocess.run(cmd, capture_output=True, text=True, cwd=BASE_DIR, timeout=600)
+    if r.returncode != 0:
+        return {"ok": False, "error": "Error procesando el PL: " + ((r.stderr or r.stdout)[-800:])}
+    stamp = dt.date.today().strftime("%Y%m%d")
+    archivos = [n for n in (f"{tag}_RESUMEN_CAMBIOS_{stamp}.xlsx",
+                            f"{tag}_OPEN_{stamp}.csv", f"{tag}_CLOSE_{stamp}.csv")
+                if os.path.exists(os.path.join(SALIDA, n))]
+    return {"ok": True, "proveedor": vendor, "resumen": r.stdout.strip(), "archivos": archivos, "tag": tag}

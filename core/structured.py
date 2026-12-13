@@ -1,26 +1,16 @@
-"""
-core/structured.py — Esquemas Pydantic para Salida Estructurada
-Seminario: Agentes de IA · Sesión 6 (Despliegue)
-
-Mismo concepto de la Sesión 2 (Structured Output): en vez de dejar
-que el modelo redacte libremente, le damos un "formulario" con
-casillas fijas que tiene que llenar siempre igual.
-"""
-
+"""core/structured.py — Esquemas Pydantic para la salida estructurada (reporte)."""
 from typing import List
 from pydantic import BaseModel, Field
 
-
 class Alerta(BaseModel):
-    """Una alerta o riesgo detectado para el reporte ejecutivo."""
-    area: str = Field(description="Área afectada: Ventas, RRHH, Operaciones, Finanzas, etc.")
-    descripcion: str = Field(description="Descripción concreta del riesgo o alerta")
+    """Una alerta o riesgo detectado en las tarifas."""
+    area: str = Field(description="Ámbito afectado: proveedor, destino, routing, billing, etc.")
+    descripcion: str = Field(description="Descripción concreta del riesgo o alerta de tarifas")
     accion_recomendada: str = Field(description="Acción concreta recomendada")
 
-
 class ReporteEjecutivo(BaseModel):
-    """Reporte ejecutivo estructurado para TechnoDistrib S.A.S."""
-    resumen_ejecutivo: str = Field(description="Resumen del reporte en 2-3 oraciones")
+    """Reporte ejecutivo estructurado de tarifas VoIP (10TEL)."""
+    resumen_ejecutivo: str = Field(description="Resumen de los cambios/estado de tarifas en 2-3 oraciones")
     alertas: List[Alerta] = Field(default_factory=list, description="Alertas o riesgos detectados")
-    oportunidades: List[str] = Field(default_factory=list, description="Oportunidades identificadas")
+    oportunidades: List[str] = Field(default_factory=list, description="Oportunidades comerciales (proveedores competitivos, destinos para renegociar)")
     recomendaciones: List[str] = Field(default_factory=list, description="Recomendaciones priorizadas")

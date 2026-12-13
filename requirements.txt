@@ -23,3 +23,7 @@ requests==2.34.2
 # RAG (documentos internos) y analisis de ventas
 pypdf==6.14.2
 pandas==2.3.3
+langchain-anthropic==1.1.0
+pyarrow==25.0.1
+python-multipart==0.0.20
+openpyxl==3.1.5

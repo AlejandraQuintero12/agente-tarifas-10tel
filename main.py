@@ -32,6 +32,8 @@ from fastapi.responses import FileResponse
 from routes.chat   import router as chat_router
 from routes.agent  import router as agent_router
 from routes.health import router as health_router
+from routes.procesar import router as procesar_router
+from routes.stats import router as stats_router
 
 load_dotenv()
 
@@ -88,6 +90,8 @@ app.add_middleware(
 app.include_router(health_router, tags=["Monitoreo"])
 app.include_router(chat_router,   tags=["Chat"])
 app.include_router(agent_router,  tags=["Agente"])
+app.include_router(procesar_router)
+app.include_router(stats_router)
 
 
 # ═══════════════════════════════════════════════════════════
@@ -102,6 +106,12 @@ FRONTEND_INDEX = Path(__file__).parent / "frontend" / "index.html"
 async def root():
     """GET / — sirve la interfaz de chat (frontend/index.html)"""
     return FileResponse(FRONTEND_INDEX, media_type="text/html; charset=utf-8")
+
+
+@app.get("/10tel-logo.png", include_in_schema=False)
+async def logo_10tel():
+    """Sirve el logo de 10TEL para el frontend."""
+    return FileResponse(Path(__file__).parent / "frontend" / "10tel-logo.png", media_type="image/png")
 
 
 @app.get("/api", tags=["Info"])

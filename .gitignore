@@ -43,3 +43,13 @@ logs/
 
 # Railway
 .railway/
+
+# ── Datos locales pesados (no subir al repo) ──────────────
+data/02_base_tarifas/dial_peer_*.csv
+data/02_base_tarifas/*.pkl
+data/02_base_tarifas/*_backup_*.parquet
+data/02_base_tarifas/01_entrada/
+data/02_base_tarifas/salida/
+
+# ── Plantilla Sesión 6 (obsoleta) ─────────────────────────
+data/documentos/
