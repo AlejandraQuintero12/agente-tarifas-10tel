@@ -7,6 +7,9 @@ salen de código determinista sobre los datos reales de MVTS**, nunca inventados
 
 Construido sobre FastAPI (API + interfaz web) con branding corporativo de 10TEL.
 
+**App en vivo:** https://agente-tarifas-10tel-production.up.railway.app/
+**Repositorio:** https://github.com/AlejandraQuintero12/agente-tarifas-10tel
+
 ---
 
 ## Arquitectura
@@ -49,6 +52,25 @@ START → coordinador → { informacion | analisis | reporte | conversacion } �
 
 ---
 
+## Stack tecnológico / Infraestructura
+
+![Infraestructura](docs/infra_stack_10tel.png)
+
+| Capa | Tecnología | Versión | Rol |
+|---|---|---|---|
+| Runtime | Python | 3.11+ | Lenguaje base |
+| Servidor / API | FastAPI · Uvicorn | 0.141 · 0.52 | API REST y servir el frontend (ASGI) |
+| Orquestación de agentes | LangGraph · LangChain | 1.2 · 1.3 | Grafo coordinador + nodos |
+| LLM (nube, por defecto) | Groq `openai/gpt-oss-120b` | langchain-groq 1.1 | Coordina y redacta |
+| LLM (alternativas) | Anthropic Claude · Ollama | langchain-anthropic 1.1 · langchain-ollama 1.1 | Intercambiables |
+| Procesamiento de datos | pandas · PyArrow · openpyxl | 2.3 · 25 · 3.1 | Motores deterministas, parquet, Excel |
+| Validación / esquemas | Pydantic | 2.13 | Salida estructurada |
+| Configuración | python-dotenv | 1.2 | Variables de entorno |
+| Frontend | HTML · CSS · JavaScript | — | Interfaz de chat 10TEL |
+| Despliegue | Railway (Nixpacks) ← GitHub | — | Hosting + redespliegue automático |
+
+---
+
 ## Funcionalidades
 
 | Botón / intención | Qué hace |
@@ -74,19 +96,30 @@ START → coordinador → { informacion | analisis | reporte | conversacion } �
 ```
 LLM_PROVIDER=groq
 GROQ_MODEL=openai/gpt-oss-120b
-GROQ_API_KEY=tu_clave_groq
+GROQ_API_KEY=clave_groq
 AGENT_NAME=Asistente de Tarifas 10TEL
 AGENT_ROLE=asistente de operaciones de tarifas VoIP de 10TEL
 ```
 
 El proveedor de LLM es intercambiable (`groq`, `claude`, `ollama`) vía `s6_llm_factory.py`.
 
-## Correr en local
+## Ejecución local (paso a paso)
 
-```bash
-pip install -r requirements.txt
-uvicorn main:app --port 8000
-```
+1. **Clonar el repositorio**
+   ```bash
+   git clone https://github.com/AlejandraQuintero12/agente-tarifas-10tel.git
+   cd agente-tarifas-10tel
+   ```
+2. **Crear y llenar el archivo `.env`** (usa `.env.example` como plantilla) con al menos
+   `LLM_PROVIDER`, `GROQ_API_KEY` y `GROQ_MODEL`. En local no hace falta `PORT` (usa 8000).
+3. **Instalar dependencias**
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. **Ejecutar el servidor**
+   ```bash
+   uvicorn main:app --reload
+   ```
 
 Abre http://localhost:8000 — interfaz de chat 10TEL. Docs de la API en `/docs`.
 
@@ -115,10 +148,123 @@ es lo único necesario para las consultas, el routing, las anomalías y la compa
 El procesamiento de PLs y la reconstrucción de la base usan los `dial_peer_*.csv` (varios GB,
 **solo locales**, no se despliegan).
 
-## Despliegue
+## Despliegue (Railway)
 
-Configurado para **Railway** (`railway.toml`, `Procfile`). Las funciones de consulta, anomalías
-y análisis de rutas se despliegan con el `base_consulta.parquet`. El procesamiento de PLs queda
-en local por el tamaño de los dial peers.
+**Desplegado en Railway**, conectado al repositorio de GitHub: cada `push` a `main` dispara un
+redespliegue automático. El build usa `railway.toml` y el `Procfile`, que arrancan el servicio
+con `uvicorn main:app --host 0.0.0.0 --port $PORT` y verifican salud en `/health`. Las variables
+de entorno (`GROQ_API_KEY`, `GROQ_MODEL`, `AGENT_NAME`, etc.) se configuran en el panel de
+Railway — **no** en el repositorio.
 
-URL de producción: _(pendiente de desplegar)_
+Se despliega el `base_consulta.parquet` (~22 MB), suficiente para las consultas, el routing, las
+anomalías y el análisis de rutas. El procesamiento de PLs y la reconstrucción de la base quedan
+en local por el tamaño de los dial peers (varios GB).
+
+**Alternativa por CLI** (desde la carpeta del proyecto):
+```bash
+railway up
+```
+
+**URL de producción:** https://agente-tarifas-10tel-production.up.railway.app/
+
+## Modelos de lenguaje y documentación
+
+El proveedor de LLM es intercambiable mediante la variable `LLM_PROVIDER` (`s6_llm_factory.py`):
+
+- **Groq** — nube, usado por defecto (modelo `openai/gpt-oss-120b`):
+  - Documentación: https://console.groq.com/docs
+  - Claves de API: https://console.groq.com/keys
+  - Modelos disponibles: https://console.groq.com/docs/models
+- **Ollama** — ejecución local, alternativa:
+  - Sitio: https://ollama.com
+  - Documentación: https://github.com/ollama/ollama
+- **Anthropic Claude** — alternativa: https://docs.claude.com
+
+Otras tecnologías del proyecto: LangGraph (https://langchain-ai.github.io/langgraph/) ·
+FastAPI (https://fastapi.tiangolo.com/) · Railway (https://docs.railway.com/)
+
+---
+
+## Para el equipo de desarrollo
+
+### Estructura del proyecto
+
+```
+agente-tarifas-10tel/
+├── main.py                  # App FastAPI: registra rutas y sirve el frontend
+├── s6_llm_factory.py        # Fábrica de LLM (groq / claude / ollama) — PUNTO ÚNICO de cambio de modelo
+├── requirements.txt
+├── Procfile / railway.toml  # Configuración de despliegue en Railway
+├── .env.example             # Plantilla de variables de entorno
+├── core/                    # Lógica del agente y motores deterministas
+│   ├── graph.py             #   Grafo LangGraph: coordinador + nodos
+│   ├── tools.py             #   Herramientas @tool expuestas al agente
+│   ├── tarifas_motor.py     #   Motor determinista: precios, routing, límites, histórico, anomalías
+│   ├── stats_motor.py       #   Motor determinista: KPIs de tráfico + comparación de rutas (LCR)
+│   ├── procesar_pl.py       #   Orquesta el procesamiento de PLs (mvts_rate_changes)
+│   ├── structured.py        #   Esquemas Pydantic de salida estructurada
+│   └── agent_core.py        #   Servicio del agente + memoria por sesión
+├── routes/                  # Endpoints FastAPI (chat, agent, procesar, stats, health)
+├── models/schemas.py        # Modelos de request/response (Pydantic)
+├── frontend/                # Interfaz de chat 10TEL (index.html + logo)
+├── data/02_base_tarifas/    # Datos reales MVTS (base, histórico, diccionario de destinos…)
+└── docs/                    # Diagramas (Mermaid + PNG) e informe del proyecto
+```
+
+### Cambiar el proveedor de LLM (Groq ↔ Anthropic Claude ↔ Ollama)
+
+La selección del modelo está **centralizada** en `s6_llm_factory.py` (función `crear_llm`) y se
+controla con `LLM_PROVIDER`. Cambiar de proveedor es **solo configuración**; no se toca el código
+del agente: la fábrica devuelve un cliente compatible con LangChain, así que el grafo, las
+herramientas y los motores deterministas son **agnósticos al proveedor**.
+
+| Proveedor | `LLM_PROVIDER` | Variables requeridas |
+|---|---|---|
+| **Groq** (por defecto, nube) | `groq` | `GROQ_API_KEY`, `GROQ_MODEL` |
+| **Anthropic Claude** (nube) | `claude` | `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` |
+| **Ollama** (local) | `ollama` | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` |
+
+Ejemplo — pasar a **Anthropic Claude** (`langchain-anthropic` ya está en `requirements.txt`):
+
+```
+LLM_PROVIDER=claude
+ANTHROPIC_API_KEY=sk-ant-...
+CLAUDE_MODEL=claude-sonnet-5-5
+```
+
+Reiniciar el servicio local (`uvicorn`) o, en producción, actualizar las variables en Railway y
+redesplegar. Nada más cambia.
+
+### Dónde tocar cada cosa (para extender el agente)
+
+| Quiero… | Archivo(s) a modificar |
+|---|---|
+| Agregar una consulta/herramienta nueva | `core/tarifas_motor.py` (lógica) → `core/tools.py` (`@tool` + añadir a `TOOLS_TARIFAS`) |
+| Agregar un camino nuevo al grafo | `core/graph.py` (nuevo nodo + categoría del coordinador) |
+| Agregar un endpoint (API) | crear en `routes/` y registrarlo en `main.py` |
+| Cambiar prompts, roles o tono | `core/graph.py` (prompt de cada nodo) |
+| Cambiar la estructura del reporte ejecutivo | `core/structured.py` (modelo Pydantic) |
+| Cambiar la interfaz web / branding | `frontend/index.html` |
+
+> **Principio de diseño**: el LLM nunca calcula cifras. Toda tarifa, routing, límite, variación
+> o margen lo produce código determinista (`tarifas_motor.py`, `stats_motor.py`,
+> `mvts_rate_changes.py`) sobre los datos reales de MVTS. Al extender el agente, mantener esa
+> separación: el modelo coordina y redacta; el código decide los números.
+
+---
+
+## Limitaciones conocidas
+
+- El **procesamiento de PLs** (cambio de tarifas) y la reconstrucción de la base requieren los
+  `dial_peer_*.csv` (~3 GB), que son **locales**; esa función corre solo en local, no en Railway.
+- `base_consulta.parquet` refleja el estado de su última construcción; se actualiza corriendo
+  `aplicar_cambios.py` después de procesar un PL.
+- El **análisis de Stats** depende del formato de export de MVTS (bloques In/Out, OBJECT 1/2/3);
+  si MVTS cambia el formato, hay que ajustar `core/stats_motor.py`.
+- El **tier gratuito de Groq** tiene límite de tokens por minuto; para alto volumen, usar un plan
+  pago o cambiar de proveedor (ver "Cambiar el proveedor de LLM").
+
+## Licencia
+
+Proyecto de **uso interno de 10TEL** y entregable académico del Proyecto Integrador — MADSI,
+Universidad Santo Tomás. No distribuir sin autorización.

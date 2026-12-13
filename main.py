@@ -35,7 +35,7 @@ from routes.health import router as health_router
 from routes.procesar import router as procesar_router
 from routes.stats import router as stats_router
 
-load_dotenv()
+load_dotenv(override=True)
 
 # ═══════════════════════════════════════════════════════════
 #  ✏️ MODIFICA AQUÍ — Metadata de tu API

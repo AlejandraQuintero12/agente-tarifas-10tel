@@ -22,7 +22,7 @@ from langchain_community.chat_message_histories import ChatMessageHistory
 from core.graph import construir_grafo
 from core.tools import TOOLS_BASE
 
-load_dotenv()
+load_dotenv(override=True)
 
 NOMBRE_AGENTE = os.getenv("AGENT_NAME", "Asistente")
 

@@ -1,7 +1,7 @@
 """s6_llm_factory.py — Helper compartido. Proveedor por LLM_PROVIDER."""
 import os
 from dotenv import load_dotenv
-load_dotenv()
+load_dotenv(override=True)
 
 def crear_llm(temperature=None, max_tokens=None, modelo=None):
     proveedor   = os.getenv("LLM_PROVIDER", "groq").lower()
