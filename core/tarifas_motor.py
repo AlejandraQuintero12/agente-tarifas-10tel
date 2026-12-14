@@ -19,15 +19,21 @@ SYN = {"MOVIL":"MOBILE","MOVILES":"MOBILE","MOB":"MOBILE","CELLULAR":"MOBILE","C
 DEF = {"DEFAULT ROUTING PLAN","ROUTING TEST"}
 
 def _norm(s):
+    """Normaliza texto para comparar: mayúsculas, sin acentos, AT&T→ATT, solo alfanumérico."""
     s = unicodedata.normalize("NFKD", str(s)).encode("ascii","ignore").decode().upper()
     s = s.replace("AT&T","ATT"); s = re.sub(r"[^A-Z0-9]+"," ",s); return re.sub(r"\s+"," ",s).strip()
-def _canon(s): return " ".join(sorted(SYN.get(t,t) for t in _norm(s).split()))
+def _canon(s):
+    """Forma canónica de un destino: normaliza, aplica sinónimos (MOBILE/FIXED) y ordena los
+    tokens, para que el orden de las palabras no importe."""
+    return " ".join(sorted(SYN.get(t,t) for t in _norm(s).split()))
 def _idx():
+    """Carga el diccionario de destinos {destino_id → destino_nombre} desde destinos_index.csv."""
     d={}
     with open(IDX,encoding="utf-8") as fh:
         for r in csv.DictReader(fh): d[r["destino_id"]]=r["destino_nombre"]
     return d
 def _excl():
+    """Lee proveedores_excluidos.txt y devuelve sus nombres normalizados (se omiten por defecto)."""
     p=[]
     if os.path.exists(EXCL):
         for ln in open(EXCL,encoding="utf-8"):
@@ -35,19 +41,26 @@ def _excl():
             if ln and not ln.startswith("#"): p.append(_norm(ln))
     return p
 def _resolver(texto, idx):
+    """Resuelve un texto de destino a los destino_id de la base cuyos tokens contienen el destino pedido."""
     cid=_canon(texto)
     qt=set(cid.split())
     return [k for k in idx if qt and qt.issubset(set(k.split()))]
 def _planes():
+    """Lista de routing plans conocidos, desde _analisis/routing_plans.csv."""
     try: return [str(x) for x in pd.read_csv(RPLIST).iloc[:,0].tolist()]
     except Exception: return []
 def _resolver_plan(texto):
+    """Resuelve el nombre de un routing plan: coincidencia exacta o por contención."""
     tn=_norm(texto); ps=_planes()
     exact=[p for p in ps if _norm(p)==tn]
     return exact or [p for p in ps if tn and tn in _norm(p)]
 
 def consultar_tarifas(destino=None, proveedor=None, max_tarifa=None, min_tarifa=None,
                       barato=False, mas_caro=False, incluir_eur=False, top=15, incluir_todos=False):
+    """Consulta precios por destino y filtros (más barato, más caro, rango con max/min_tarifa,
+    proveedor). Excluye EUR y proveedores excluidos salvo que se pida lo contrario.
+    Devuelve una tabla de texto: destino, vendor, moneda, tarifa, USD, prefijos, routing.
+    """
     idx=_idx(); dids=None
     if destino:
         dids=_resolver(destino, idx)
@@ -80,6 +93,10 @@ def consultar_tarifas(destino=None, proveedor=None, max_tarifa=None, min_tarifa=
     return g[c].to_string(index=False)
 
 def verificar_routing(destino=None, proveedor=None, plan=None, solo_routing=False, solo_limite=False, top=25, incluir_todos=False):
+    """Verifica el routing de un destino o routing plan: si tiene routing distinto de Default,
+    si es por prioridad o por porcentaje, y el límite. Ordena primero los que sí tienen
+    routing. Devuelve una tabla de texto.
+    """
     idx=_idx(); dids=None
     if destino:
         dids=_resolver(destino, idx)
@@ -117,6 +134,9 @@ def verificar_routing(destino=None, proveedor=None, plan=None, solo_routing=Fals
     return g[c].head(top).to_string(index=False)
 
 def consultar_limites(destino=None, proveedor=None, top=30, incluir_todos=False):
+    """Lista los límites de tráfico (segundos y minutos, periodo) de un destino. Omite los
+    routing plans Default y Routing Test. Devuelve una tabla de texto.
+    """
     idx=_idx(); dids=None
     if destino:
         dids=_resolver(destino, idx)
@@ -149,6 +169,10 @@ def consultar_limites(destino=None, proveedor=None, top=30, incluir_todos=False)
 
 def consultar_historico(destino=None, proveedor=None, tipo=None, dias=None,
                         resumen=False, mayor_variacion=False, top=20):
+    """Consulta el histórico de cambios de tarifa con filtros por destino, proveedor, tipo y
+    días. resumen=True agrega por proveedor; mayor_variacion=True ordena por variación.
+    Devuelve una tabla de texto.
+    """
     if not os.path.exists(HIST): return "Aún no hay histórico de cambios registrado."
     df=pd.read_csv(HIST,dtype=str,keep_default_na=False)
     for c in ("variacion","pct","rate_ant","rate_new"): df[c]=pd.to_numeric(df[c],errors="coerce")
@@ -201,6 +225,10 @@ def datos_reporte():
 
 
 def detectar_anomalias(destino=None, proveedor=None, ultimas=False, umbral_pct=50, top=20):
+    """Detecta anomalías: cambios del histórico con |variación| ≥ umbral_pct y, si se da un
+    destino, proveedores con precio muy por encima de la mediana del destino. El ámbito se
+    elige con ultimas (última carga), proveedor o destino. Devuelve una tabla de texto.
+    """
     partes=[]
     if os.path.exists(HIST):
         df=pd.read_csv(HIST,dtype=str,keep_default_na=False)

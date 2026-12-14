@@ -9,6 +9,7 @@ from core import stats_motor as S
 router = APIRouter()
 
 def _clasifica(path):
+    """Clasifica un archivo por sus cabeceras: 'stats' (OBJECT 1/2/3), 'netos' (Net Margin) o '?'."""
     try:
         cols = [str(c) for c in pd.read_excel(path, nrows=0).columns]
     except Exception:
@@ -21,6 +22,9 @@ def _clasifica(path):
 
 @router.post("/stats", tags=["Trafico"], summary="Analizar Stats y comparar rutas")
 async def analizar_stats(archivos: list[UploadFile] = File(...)):
+    """POST /stats: recibe 1-2 archivos (Stats y, opcional, netos), autodetecta cuál es cuál,
+    corre el análisis de tráfico y la comparación de rutas, y devuelve el resumen + el Excel.
+    """
     os.makedirs(ENTRADA, exist_ok=True); os.makedirs(SALIDA, exist_ok=True)
     stats_p = netos_p = None
     for uf in archivos:

@@ -1,7 +1,6 @@
 """
 ============================================================
-  models/schemas.py — Modelos Pydantic de entrada y salida
-  Seminario: Agentes de IA · Sesión 5
+  models/schemas.py — Modelos Pydantic de entrada y salida de la API (10TEL)
 
   Define los tipos de datos que la API acepta y devuelve.
   FastAPI usa estos modelos para:
@@ -32,7 +31,7 @@ class ChatRequest(BaseModel):
     class Config:
         json_schema_extra = {
             "example": {
-                "mensaje":    "¿Qué temperatura hace en Bogotá?",
+                "mensaje":    "¿Quién es más barato a Colombia Mobile Comcel?",
                 "session_id": "usuario_001"
             }
         }
@@ -48,9 +47,9 @@ class AgentRequest(BaseModel):
     class Config:
         json_schema_extra = {
             "example": {
-                "tarea":    "Analiza las ventajas de los implantes dentales vs prótesis removibles",
-                "contexto": "Paciente de 55 años con buena salud ósea",
-                "session_id": "caso_clinico_001"
+                "tarea":    "Analiza la competitividad de los proveedores hacia México",
+                "contexto": "últimos 30 días",
+                "session_id": "analisis_001"
             }
         }
 
@@ -67,17 +66,17 @@ class ChatResponse(BaseModel):
     session_id: str            = Field(..., description="ID de sesión usado")
     timestamp:  datetime       = Field(default_factory=datetime.now)
     modelo:     str            = Field(..., description="Modelo LLM usado")
-    categoria:  Optional[str]  = Field(default=None, description="Camino que tomó el coordinador: conversacion | documentos | analisis | reporte")
-    fuentes:    List[str]      = Field(default_factory=list, description="Fuentes citadas cuando la respuesta usó RAG")
+    categoria:  Optional[str]  = Field(default=None, description="Camino que tomó el coordinador: conversacion | informacion | analisis | reporte")
+    fuentes:    List[str]      = Field(default_factory=list, description="Fuentes citadas cuando aplique")
 
     class Config:
         json_schema_extra = {
             "example": {
-                "respuesta":  "En Bogotá actualmente hay 16°C con cielo parcialmente nublado.",
+                "respuesta":  "El proveedor más barato para Colombia Mobile Comcel es DATORA (USD 0.0023/min).",
                 "session_id": "usuario_001",
-                "timestamp":  "2025-01-15T10:30:00",
+                "timestamp":  "2026-12-13T10:30:00",
                 "modelo":     "openai/gpt-oss-120b",
-                "categoria":  "conversacion",
+                "categoria":  "informacion",
                 "fuentes":    []
             }
         }
@@ -104,7 +103,7 @@ class HealthResponse(BaseModel):
         json_schema_extra = {
             "example": {
                 "status":    "ok",
-                "agente":    "MiAgente",
+                "agente":    "Asistente de Tarifas 10TEL",
                 "proveedor": "groq",
                 "version":   "1.0.0"
             }

@@ -12,13 +12,18 @@ PARQUET = os.path.join(BASE_DIR, "base_consulta.parquet")
 SCRIPT  = os.path.join(BASE_DIR, "mvts_rate_changes.py")
 
 def _norm(s):
+    """Normaliza un nombre de proveedor (mayúsculas, sin acentos, espacios colapsados) para comparar."""
     s = unicodedata.normalize("NFKD", str(s)).encode("ascii","ignore").decode().upper()
     return re.sub(r"\s+"," ", s).strip()
 
 def vendors_base():
+    """Lista ordenada de proveedores (vendors) presentes en la base de consulta."""
     return sorted(set(ds.dataset(PARQUET).to_table(columns=["vendor"]).column("vendor").to_pylist()))
 
 def resolver_proveedor(texto):
+    """Resuelve el nombre escrito por el usuario a proveedores reales de la base: exacto, luego
+    por subconjunto de palabras, luego por contención. Devuelve la lista de candidatos.
+    """
     vn = _norm(texto); vs = vendors_base()
     ex = [v for v in vs if _norm(v) == vn]
     if ex: return ex
@@ -28,6 +33,9 @@ def resolver_proveedor(texto):
     return [v for v in vs if vn and (vn in _norm(v) or _norm(v) in vn)]
 
 def extraer_dialpeer(vendor, out_csv):
+    """Extrae las filas del vendor de los dial_peer_*.csv (por bloques, sin agotar memoria) y
+    las escribe en out_csv. Devuelve True si encontró al menos una fila.
+    """
     if os.path.exists(out_csv): os.remove(out_csv)
     first = True
     for f in sorted(glob.glob(os.path.join(BASE_DIR, "dial_peer_*.csv"))):
@@ -38,6 +46,10 @@ def extraer_dialpeer(vendor, out_csv):
     return not first
 
 def procesar(pl_path, proveedor, tag=None):
+    """Procesa un PL de punta a punta: resuelve el proveedor, extrae su dial peer, corre
+    mvts_rate_changes y devuelve {ok, proveedor, resumen, archivos, tag}; o {ok: False,
+    candidatos:[…]} si el nombre es ambiguo; o {ok: False, error:…} si falla.
+    """
     os.makedirs(ENTRADA, exist_ok=True); os.makedirs(SALIDA, exist_ok=True)
     cands = resolver_proveedor(proveedor)
     if not cands:

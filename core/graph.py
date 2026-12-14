@@ -26,11 +26,15 @@ NOMBRE_AGENTE = os.getenv("AGENT_NAME", "Asistente de Tarifas 10TEL")
 ROL_AGENTE = os.getenv("AGENT_ROLE", "asistente de operaciones de tarifas VoIP de 10TEL")
 
 def limpiar_pensamiento(texto: str) -> str:
+    """Quita el bloque de razonamiento (<think>…) que algunos modelos anteponen y deja solo la respuesta."""
     if texto and "</think>" in texto:
         return texto.split("</think>")[-1].strip()
     return (texto or "").strip()
 
 class EstadoAgente(TypedDict):
+    """Estado que fluye por el grafo: entrada del usuario, historial, categoría elegida,
+    respuesta final y fuentes.
+    """
     entrada_usuario: str
     historial: list
     categoria: str
@@ -39,6 +43,9 @@ class EstadoAgente(TypedDict):
 
 # ───────────────────────── COORDINADOR ─────────────────────────
 def nodo_coordinador(estado: EstadoAgente) -> dict:
+    """Clasifica la intención del usuario en una categoría (informacion/analisis/reporte/
+    conversacion) con el LLM a temperatura 0. Devuelve {'categoria': ...}.
+    """
     llm = crear_llm(temperature=0.0)
     instrucciones = """Clasifica la pregunta del usuario en UNA categoría:
 - informacion: consultas puntuales de precios/tarifas, routing o histórico
@@ -82,10 +89,14 @@ Ejemplos:
     return {"categoria": categoria}
 
 def router(estado: EstadoAgente) -> Literal["informacion", "analisis", "reporte", "conversacion"]:
+    """Devuelve la categoría elegida por el coordinador, para enrutar al nodo correspondiente."""
     return estado.get("categoria", "informacion")
 
 # ───────────────────────── INFORMACION ─────────────────────────
 def nodo_informacion(estado: EstadoAgente) -> dict:
+    """Nodo de consultas: agente con las herramientas de tarifas (precios, routing, límites,
+    histórico, anomalías) y los flujos guiados. Nunca inventa cifras: todo sale del motor.
+    """
     llm = crear_llm(temperature=0.0)
     system_prompt = f"""Eres {NOMBRE_AGENTE}, {ROL_AGENTE}.
 Responde SIEMPRE en español, claro y directo.
@@ -116,6 +127,7 @@ Para anomalías: primero pregunta si quiere revisar las ULTIMAS TARIFAS CARGADAS
 
 # ───────────────────────── CONVERSACION ────────────────────────
 def nodo_conversacion(estado: EstadoAgente) -> dict:
+    """Nodo de charla general y ayuda (saludos, '¿qué puedes hacer?')."""
     llm = crear_llm()
     resp = llm.invoke(
         [SystemMessage(content=f"""Eres {NOMBRE_AGENTE}, {ROL_AGENTE}.
@@ -129,6 +141,9 @@ analizas el histórico de cambios de los proveedores.""")]
 
 # ───────────── ANALISIS — Investigador → Analista → Redactor ─────────────
 def nodo_analisis(estado: EstadoAgente) -> dict:
+    """Nodo de análisis en 3 pasos: Investigador (reúne datos con herramientas) → Analista
+    (interpreta) → Redactor (redacta la respuesta final).
+    """
     print("  [INVESTIGADOR] recopilando datos...")
     investigador = create_agent(
         model=crear_llm(temperature=0.2), tools=TOOLS_TARIFAS,
@@ -159,6 +174,9 @@ respuesta final clara y bien organizada para el usuario. Responde en español.""
 
 # ───────────────────────── REPORTE (Pydantic) ─────────────────────────
 def nodo_reporte(estado: EstadoAgente) -> dict:
+    """Nodo de reporte ejecutivo: salida estructurada con Pydantic (ReporteEjecutivo) sobre los
+    datos de datos_reporte (cambios de billing y de destinos con routing plan).
+    """
     modelo_estructurado = os.getenv("GROQ_MODEL_ESTRUCTURADO", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"))
     llm_estructurado = crear_llm(temperature=0.3, modelo=modelo_estructurado).with_structured_output(ReporteEjecutivo)
     datos = datos_reporte()
@@ -183,6 +201,9 @@ Si una sección no tiene datos, dilo. Responde en español, específico y accion
 
 # ───────────────────────── GRAFO ─────────────────────────
 def construir_grafo():
+    """Arma y compila el grafo LangGraph:
+    START → coordinador → (informacion | analisis | reporte | conversacion) → END.
+    """
     g = StateGraph(EstadoAgente)
     g.add_node("coordinador", nodo_coordinador)
     g.add_node("informacion", nodo_informacion)

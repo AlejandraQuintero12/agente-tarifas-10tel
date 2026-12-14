@@ -10,21 +10,25 @@ ANIO_DEFECTO = 2026
 
 # ------------------------------------------------------------------ utilidades
 def _clean(c):
+    """Limpia un nombre de columna: colapsa espacios y saltos de línea."""
     return re.sub(r"\s+", " ", str(c)).strip()
 
 def _norm(s):
+    """Normaliza texto para comparar nombres (mayúsculas, sin acentos, AT&T→ATT, alfanumérico)."""
     if s is None or (isinstance(s,float) and pd.isna(s)): return ""
     s = str(s).upper().replace("AT&T","ATT")
     s = "".join(ch for ch in __import__("unicodedata").normalize("NFKD",s) if not __import__("unicodedata").combining(ch))
     return re.sub(r"[^A-Z0-9]+"," ",s).strip()
 
 def _num(x):
+    """Convierte a float de forma segura; NaN si no es numérico o está vacío."""
     try:
         if x is None or (isinstance(x,str) and not x.strip()): return np.nan
         return float(x)
     except: return np.nan
 
 def _fecha(v, anio=ANIO_DEFECTO):
+    """Convierte una fecha del Stats (p. ej. 'Dec 06, 00:00') a Timestamp, asumiendo el año dado."""
     if isinstance(v,(dt.datetime,pd.Timestamp)): return pd.Timestamp(v).normalize()
     s=_clean(v)
     if not s: return pd.NaT
@@ -45,6 +49,9 @@ MAP_IN = {
 
 # ------------------------------------------------------------------ carga stats
 def cargar_stats(path, anio=ANIO_DEFECTO):
+    """Carga el Stats: normaliza cabeceras, detecta el periodo, parsea fechas y separa las filas
+    paraguas (U - PAIS, =ALL=) de las de detalle. Devuelve (detalle, paraguas, meta).
+    """
     df=pd.read_excel(path,dtype=object)
     df.columns=[_clean(c) for c in df.columns]
     # periodo
@@ -88,6 +95,9 @@ def kpis_par(det):
     return g.drop(columns=["pdd_num","conn_pdd","asr_num"])
 
 def verificar_identidades(det):
+    """Comprueba las identidades del formato (ABR=Conn/Atmpt, ACD=Mins/Conn, Price/min=Price/Mins…)
+    sobre filas con minutos significativos. Devuelve la fracción que cumple cada una.
+    """
     d=det[det["mins"]>=1000].copy()
     res={}
     def ok(a,b): 
@@ -101,6 +111,7 @@ def verificar_identidades(det):
 
 # ------------------------------------------------------------------ baseline + hallazgos
 def _mad(x):
+    """Desviación absoluta mediana (MAD), robusta frente a valores atípicos."""
     x=pd.Series(x).dropna()
     if len(x)==0: return np.nan
     return float((x-x.median()).abs().median())
@@ -178,6 +189,7 @@ def hallazgos(bd, estrategicos=None):
 
 # ------------------------------------------------------------------ cruce con netos
 def cargar_netos(path):
+    """Carga el export de netos: descarta la fila de pie, parsea fechas y columnas numéricas."""
     n=pd.read_excel(path,sheet_name=0,dtype=object)
     n.columns=[_clean(c) for c in n.columns]
     n=n[n["Date"].notna() & n["Customer"].notna()].copy()      # descarta pie
@@ -243,6 +255,7 @@ def sustitucion_lcr(kp, base_motor=None, max_sugerencias=15):
 
 # ------------------------------------------------------------------ entregable
 def _hoja(wb,nombre,df,anchos=None,titulo=None):
+    """Escribe un DataFrame como hoja de Excel con estilo (encabezado, filtro, panes). Helper."""
     from openpyxl.styles import Font,PatternFill,Alignment
     from openpyxl.utils import get_column_letter
     ws=wb.create_sheet(nombre[:31])
@@ -264,6 +277,10 @@ def _hoja(wb,nombre,df,anchos=None,titulo=None):
     return ws
 
 def analizar(stats_path, netos_path=None, base_motor=None, outdir=".", tag="STATS"):
+    """Análisis completo del Stats: dedup de paraguas, KPIs ponderados, baseline, hallazgos de
+    calidad, cruce con netos y comparación de rutas; escribe el Excel multi-hoja y devuelve
+    un dict resumen.
+    """
     det,par,meta=cargar_stats(stats_path)
     kp=kpis_par(det)
     ident=verificar_identidades(det)
@@ -336,6 +353,7 @@ def analizar(stats_path, netos_path=None, base_motor=None, outdir=".", tag="STAT
     return resumen
 
 def resumen_texto(res):
+    """Arma el resumen en texto para el chat, liderando con las oportunidades de rutas más baratas."""
     m=res["meta"];l=[]
     l.append(f"STATS {m['dias'][0]} a {m['dias'][-1]} ({len(m['dias'])} dias) | {m['filas_detalle']} filas, {m['filas_paraguas']} paraguas apartadas")
     l.append(f"Clientes: {', '.join(m['clientes'])} | Vendors: {', '.join(m['vendors'])}")

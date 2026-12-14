@@ -1,18 +1,15 @@
 """
-core/agent_core.py — El agente completo, encapsulado como servicio
-Seminario: Agentes de IA · Sesión 6 (Despliegue)
+core/agent_core.py — El agente de tarifas 10TEL, encapsulado como servicio.
 
-Junta TODO el curso en un solo servicio que FastAPI expone:
-  ✅ Memoria configurable (buffer o window) — Sesión 3
-  ✅ Temperatura configurable                — Sesión 1
-  ✅ Herramientas (clima, calculadora, etc.) — Sesión 2-3
-  ✅ RAG sobre documentos reales             — Sesión 4
-  ✅ Equipo multiagente (investigador, analista, redactor) — Sesión 4
-  ✅ Salida estructurada con Pydantic        — Sesión 2
-  ✅ Coordinador que decide el camino solo (LangGraph) — Sesión 4
+Reúne el sistema en un servicio que FastAPI expone:
+  - Memoria de conversación por sesión (buffer o window).
+  - Herramientas deterministas (precios, routing, límites, histórico, anomalías).
+  - Equipo multiagente para análisis (investigador → analista → redactor).
+  - Salida estructurada con Pydantic (reporte ejecutivo).
+  - Coordinador que decide el camino (LangGraph).
 
-Patrón: Singleton — una sola instancia se crea al arrancar el
-servidor y se reutiliza en todas las peticiones.
+Patrón Singleton: una sola instancia se crea al arrancar el servidor y se
+reutiliza en todas las peticiones.
 """
 
 import os
@@ -31,10 +28,13 @@ class AgentService:
     """Servicio que encapsula el grafo del agente completo."""
 
     def __init__(self):
+        """Inicializa el servicio: historiales por sesión, modelo/proveedor/memoria desde el
+        entorno, y construye el grafo una sola vez.
+        """
         self._historiales: dict[str, ChatMessageHistory] = {}
         self._modelo = os.getenv("GROQ_MODEL", os.getenv("OLLAMA_MODEL", "desconocido"))
         self._proveedor = os.getenv("LLM_PROVIDER", "groq")
-        # ✏️ MODIFICA AQUÍ: tipo de memoria — "buffer" (recuerda todo)
+        # Tipo de memoria: "buffer" (recuerda toda la conversación)
         # o "window" (solo los últimos N mensajes, ver MEMORY_WINDOW_SIZE)
         self._memory_type = os.getenv("MEMORY_TYPE", "buffer")
         self._window = int(os.getenv("MEMORY_WINDOW_SIZE", "8"))
@@ -42,6 +42,9 @@ class AgentService:
         print(f"✅ AgentService listo — {self._proveedor}/{self._modelo} · memoria={self._memory_type}")
 
     def _obtener_historial(self, session_id: str) -> ChatMessageHistory:
+        """Devuelve (creando si hace falta) el historial de la sesión; en modo 'window' lo recorta
+        a los últimos N mensajes.
+        """
         if session_id not in self._historiales:
             self._historiales[session_id] = ChatMessageHistory()
         historial = self._historiales[session_id]
@@ -50,10 +53,11 @@ class AgentService:
         return historial
 
     def chat(self, mensaje: str, session_id: str = "default") -> dict:
-        """
-        Procesa un mensaje a través del grafo completo del agente.
-        El coordinador decide solo qué camino tomar (conversación,
-        documentos/RAG, análisis multiagente o reporte estructurado).
+        """Procesa un mensaje por el grafo completo del agente.
+
+        El coordinador decide el camino: conversación, información (consultas con
+        herramientas), análisis multiagente o reporte estructurado.
+        Devuelve {respuesta, categoria, fuentes}.
         """
         historial = self._obtener_historial(session_id)
 
@@ -88,6 +92,7 @@ class AgentService:
         return self.chat(entrada, session_id)
 
     def limpiar_sesion(self, session_id: str) -> bool:
+        """Borra el historial de una sesión. Devuelve True si existía."""
         if session_id in self._historiales:
             del self._historiales[session_id]
             return True
@@ -95,21 +100,24 @@ class AgentService:
 
     @property
     def nombre(self) -> str:
+        """Nombre del agente (AGENT_NAME)."""
         return NOMBRE_AGENTE
 
     @property
     def proveedor(self) -> str:
+        """Proveedor LLM activo (LLM_PROVIDER)."""
         return self._proveedor
 
     @property
     def modelo(self) -> str:
+        """Modelo LLM activo."""
         return self._modelo
 
     @property
     def herramientas(self) -> list:
+        """Nombres de las herramientas disponibles para el agente."""
         return [t.name for t in TOOLS_BASE]
 
 
-# Instancia global — se crea una sola vez al arrancar el servidor
-# ✏️ No modifiques esta línea
+# Instancia global (Singleton) — se crea una sola vez al arrancar el servidor
 agente_service = AgentService()
