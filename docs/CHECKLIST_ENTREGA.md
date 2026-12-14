@@ -12,7 +12,7 @@ Proyecto Integrador · MADSI — Universidad Santo Tomás
 | 4 | Pruebas (`tests/` con pytest) | ✅ | `tests/test_api.py` (6 pruebas: API + lógica determinista) |
 | 5 | Formato de respuesta del agente (esquema JSON + Pydantic) | ✅ | `README.md` → "Formato de respuesta del agente"; `models/schemas.py` |
 | 6 | Licencia y créditos | ✅ | `LICENSE` (uso interno 10TEL) + `README.md` → Licencia y Créditos |
-| 7 | PDF de la presentación | ⬜ | Pendiente (sustentación) |
+| 7 | PDF de la presentación | ✅ | Presentación de 12 diapositivas (Gamma) — exportable a PDF |
 | 8 | Enlace a la aplicación Railway | ✅ | `README.md` (App en vivo) — https://agente-tarifas-10tel-production.up.railway.app/ |
 | 9 | Checklist de entrega | ✅ | Este documento |
 
