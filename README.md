@@ -156,6 +156,77 @@ Los tests están en `tests/test_api.py`.
 
 ---
 
+## Formato de respuesta del agente
+
+Las respuestas de la API están tipadas con **Pydantic** (`models/schemas.py`); FastAPI las
+valida y las documenta solas en `/docs`.
+
+### POST `/chat` → `ChatResponse`
+
+```json
+{
+  "respuesta": "El proveedor más barato para Colombia Mobile Comcel es DATORA (USD 0.0023/min).",
+  "session_id": "usuario_001",
+  "timestamp": "2026-12-13T10:30:00",
+  "modelo": "openai/gpt-oss-120b",
+  "categoria": "informacion",
+  "fuentes": []
+}
+```
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `respuesta` | str | Respuesta del agente en lenguaje natural |
+| `session_id` | str | Sesión usada (memoria por sesión) |
+| `timestamp` | datetime | Momento de la respuesta |
+| `modelo` | str | Modelo LLM usado |
+| `categoria` | str \| null | Camino del coordinador: `informacion`, `analisis`, `reporte` o `conversacion` |
+| `fuentes` | list[str] | Fuentes citadas cuando aplique |
+
+```python
+class ChatResponse(BaseModel):
+    respuesta:  str
+    session_id: str
+    timestamp:  datetime = Field(default_factory=datetime.now)
+    modelo:     str
+    categoria:  Optional[str] = None
+    fuentes:    List[str] = []
+```
+
+### POST `/agent` → `AgentResponse`
+
+Igual que `/chat` pero orientado a tareas, con `resultado`, `tarea`, `session_id`, `timestamp`,
+`categoria` y `fuentes`.
+
+### Endpoints de archivos (`/procesar`, `/stats`)
+
+Devuelven un objeto de operación (no `ChatResponse`):
+
+```json
+{ "ok": true, "resumen": "…", "archivos": [ { "nombre": "…", "url": "/descargar/…" } ] }
+```
+
+En error: `{ "ok": false, "error": "…" }`. Si el nombre del proveedor es ambiguo:
+`{ "ok": false, "candidatos": ["…", "…"] }`.
+
+### Salida estructurada interna — `ReporteEjecutivo`
+
+El nodo **reporte** usa salida estructurada con Pydantic (`core/structured.py`) antes de
+redactar el texto final:
+
+```python
+class Alerta(BaseModel):
+    area: str
+    descripcion: str
+    accion_recomendada: str
+
+class ReporteEjecutivo(BaseModel):
+    resumen_ejecutivo: str
+    alertas: List[Alerta] = []
+    oportunidades: List[str] = []
+    recomendaciones: List[str] = []
+```
+
 ## Datos
 
 Los datos viven en `data/02_base_tarifas/`. La base de consulta (`base_consulta.parquet`, ~22 MB)
@@ -283,5 +354,20 @@ redesplegar. Nada más cambia.
 
 ## Licencia
 
-Proyecto de **uso interno de 10TEL** y entregable académico del Proyecto Integrador — MADSI,
-Universidad Santo Tomás. No distribuir sin autorización.
+**Uso interno de 10TEL.** Todos los derechos reservados — no distribuir sin autorización escrita.
+Entregable académico del Proyecto Integrador — MADSI, Universidad Santo Tomás.
+Ver el archivo [`LICENSE`](LICENSE).
+
+## Créditos
+
+- **Autora:** Alejandra Quintero — operaciones de tarifas VoIP, 10TEL.
+- **Modelos de lenguaje:** Groq (OpenAI `gpt-oss-120b`), Anthropic Claude, Ollama.
+- **Frameworks y librerías:** LangGraph y LangChain, FastAPI, Uvicorn, Pydantic, pandas,
+  PyArrow, openpyxl, python-dotenv.
+- **Infraestructura:** Railway (despliegue) y GitHub (repositorio).
+- **Contexto académico:** MADSI — Maestría en Análisis de Datos y Sistemas Inteligentes,
+  Universidad Santo Tomás.
+
+---
+
+**Checklist de entrega:** [`docs/CHECKLIST_ENTREGA.md`](docs/CHECKLIST_ENTREGA.md)
