@@ -38,6 +38,8 @@ Frontend (chat web 10TEL)
    └── _analisis/routing_plans.csv
 ```
 
+Diagramas: `docs/arquitectura.md` (Mermaid) y `docs/arquitectura_10tel.drawio` (**draw.io**, editable, 2 páginas: arquitectura del sistema y grafo de agentes).
+
 El grafo (diagrama completo en `docs/arquitectura.md`):
 
 ```
@@ -126,6 +128,19 @@ Abre http://localhost:8000 — interfaz de chat 10TEL. Docs de la API en `/docs`
 > **Importante**: cualquier cambio en el código Python requiere **reiniciar uvicorn**
 > (`Ctrl+C` y volver a levantar); refrescar el navegador no basta.
 
+## Pruebas
+
+Pruebas básicas con **pytest** (el `TestClient` de FastAPI corre sobre **httpx**). Verifican el
+endpoint `/health` y `/health/detail`, que el frontend se sirva, y la lógica determinista
+(normalización y canónico de destinos). No requieren clave de LLM.
+
+```bash
+pip install pytest     # si no está instalado
+pytest                 # desde la raíz del proyecto
+```
+
+Los tests están en `tests/test_api.py`.
+
 ---
 
 ## Endpoints
@@ -159,6 +174,8 @@ Railway — **no** en el repositorio.
 Se despliega el `base_consulta.parquet` (~22 MB), suficiente para las consultas, el routing, las
 anomalías y el análisis de rutas. El procesamiento de PLs y la reconstrucción de la base quedan
 en local por el tamaño de los dial peers (varios GB).
+
+> **Guía detallada paso a paso** (archivos, variables, troubleshooting): [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md)
 
 **Alternativa por CLI** (desde la carpeta del proyecto):
 ```bash

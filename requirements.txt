@@ -27,3 +27,6 @@ langchain-anthropic==1.1.0
 pyarrow==25.0.1
 python-multipart==0.0.20
 openpyxl==3.1.5
+
+# Pruebas (pytest; httpx ya viene con el stack)
+pytest>=8.0
