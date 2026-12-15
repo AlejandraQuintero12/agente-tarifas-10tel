@@ -34,6 +34,7 @@ from routes.agent  import router as agent_router
 from routes.health import router as health_router
 from routes.procesar import router as procesar_router
 from routes.stats import router as stats_router
+from routes.cambios import router as cambios_router
 
 load_dotenv(override=True)
 
@@ -119,6 +120,7 @@ app.include_router(chat_router,   tags=["Chat"])
 app.include_router(agent_router,  tags=["Agente"])
 app.include_router(procesar_router)
 app.include_router(stats_router)
+app.include_router(cambios_router)
 
 
 # ═══════════════════════════════════════════════════════════

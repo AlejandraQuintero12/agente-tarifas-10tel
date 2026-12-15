@@ -53,3 +53,6 @@ data/02_base_tarifas/salida/
 
 # ── Plantilla Sesión 6 (obsoleta) ─────────────────────────
 data/documentos/
+
+# Backups temporales
+*.bak

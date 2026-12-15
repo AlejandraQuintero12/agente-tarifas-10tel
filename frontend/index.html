@@ -400,6 +400,26 @@
   .dl-links a { color: var(--accent); text-decoration:none; font-family: var(--font-mono); font-size:12.5px; border:1px solid var(--border-soft); border-radius:8px; padding:7px 11px; background: var(--surface-2); }
   .dl-links a:hover { border-color: var(--accent); }
   pre.resumen { white-space:pre-wrap; font-family: var(--font-mono); font-size:11px; color: var(--text-muted); margin-top:8px; max-height:170px; overflow:auto; }
+
+/* Voz + panel de cambios */
+#micBtn.rec{color:#ff5a5a;animation:pulsemic 1s infinite}
+@keyframes pulsemic{0%,100%{opacity:1}50%{opacity:.35}}
+.drawer{position:fixed;top:0;right:0;height:100%;width:350px;max-width:90vw;background:#0f1722;border-left:1px solid #22303f;box-shadow:-8px 0 26px rgba(0,0,0,.4);transform:translateX(100%);transition:transform .25s ease;z-index:60;display:flex;flex-direction:column}
+.drawer.open{transform:translateX(0)}
+.drawer .dh{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid #22303f;color:#e8eef5;font-weight:600}
+.drawer .dh .x{margin-left:auto;cursor:pointer;color:#8aa0b4;font-size:16px}
+.drawer .filtro{padding:9px 16px;border-bottom:1px solid #1c2733;color:#9fb2c4;font-size:12px}
+.drawer .filtro select{background:#152030;color:#e8eef5;border:1px solid #2a3a4c;border-radius:6px;padding:3px 8px}
+.drawer .lista{overflow:auto;padding:8px 10px;flex:1}
+.cambio{background:#152030;border:1px solid #223042;border-radius:8px;padding:9px 11px;margin:6px 0;font-size:12.5px;color:#d7e2ee}
+.cambio .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.cambio .dest{font-weight:600;color:#eaf2fb}
+.cambio .ven{color:#8fa6ba;font-size:11.5px;margin:2px 0}
+.cambio .rate{font-variant-numeric:tabular-nums}
+.cambio .pct{font-weight:700;padding:1px 7px;border-radius:10px;font-size:11px;white-space:nowrap}
+.cambio .up{background:#3a1b1b;color:#ff8f8f}
+.cambio .down{background:#14301f;color:#86e0a8}
+.cambio .fec{color:#7d93a8;font-size:11px;margin-top:3px}
 </style>
 </head>
 <body>
@@ -416,6 +436,8 @@
       <span class="sub" id="statusSub">conectando…</span>
     </div>
     <div class="spacer"></div>
+    <button class="icon-btn" id="cambiosToggle" title="Cambios recientes" aria-label="Cambios recientes">📋</button>
+    <button class="icon-btn" id="vozToggle" title="Leer respuestas en voz alta" aria-label="Voz">🔊</button>
     <button class="icon-btn" id="settingsToggle" title="Configuración" aria-label="Configuración"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
   </header>
 
@@ -453,6 +475,7 @@
   <div class="composer">
     <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none">
     <input type="file" id="statsInput" accept=".xlsx,.xls" multiple style="display:none">
+    <button class="attach-btn" id="micBtn" title="Hablar (dictar)" aria-label="Hablar">🎙️</button>
     <button class="attach-btn" id="attachBtn" title="Subir PL para procesar" aria-label="Adjuntar PL">📎</button>
     <span class="prompt-mark">&gt;</span>
     <textarea id="input" rows="1" placeholder="Escribe tu mensaje…" autocomplete="off"></textarea>
@@ -461,6 +484,12 @@
     </button>
   </div>
 </div>
+
+<aside class="drawer" id="cambiosPanel" aria-hidden="true">
+  <div class="dh">📋 Cambios recientes <span class="x" id="cambiosClose">✕</span></div>
+  <div class="filtro">Últimos <select id="cambiosDias"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="90">90 días</option><option value="3650">todo</option></select></div>
+  <div class="lista" id="cambiosLista"><div style="color:#7d93a8;padding:12px">Cargando…</div></div>
+</aside>
 
 <script>
 (function () {
@@ -746,6 +775,56 @@
     log.innerHTML = '';
     addMessage('system', 'Nueva conversación iniciada — la memoria previa quedó fuera de esta sesión.');
   });
+
+  // ── Voz: dictar (speech-to-text) ──
+  const micBtn=$('micBtn');
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(SR && micBtn){
+    const rec=new SR(); rec.lang='es-CO'; rec.interimResults=false; rec.maxAlternatives=1;
+    let grabando=false;
+    micBtn.addEventListener('click',()=>{ if(grabando){try{rec.stop();}catch(e){} return;} try{rec.start();}catch(e){} });
+    rec.onstart=()=>{grabando=true;micBtn.classList.add('rec');};
+    rec.onend=()=>{grabando=false;micBtn.classList.remove('rec');};
+    rec.onerror=()=>{grabando=false;micBtn.classList.remove('rec');};
+    rec.onresult=(e)=>{ const t=(e.results[0][0].transcript||'').trim(); if(t){ input.value=t; autoResize(); enviar(t); } };
+  } else if(micBtn){ micBtn.style.display='none'; }
+
+  // ── Voz: leer respuestas (text-to-speech) ──
+  let ttsOn=store.get('agentTTS','0')==='1';
+  const vozToggle=$('vozToggle');
+  function pintarTTS(){ if(vozToggle) vozToggle.style.opacity = ttsOn?'1':'0.4'; }
+  if(vozToggle){ pintarTTS(); vozToggle.addEventListener('click',()=>{ ttsOn=!ttsOn; store.set('agentTTS',ttsOn?'1':'0'); pintarTTS(); if(!ttsOn && window.speechSynthesis) speechSynthesis.cancel(); }); }
+  function hablar(texto){ if(!ttsOn||!window.speechSynthesis||!texto) return; try{ const u=new SpeechSynthesisUtterance(String(texto).slice(0,600)); u.lang='es-CO'; u.rate=1.05; speechSynthesis.cancel(); speechSynthesis.speak(u);}catch(e){} }
+  const _addMessage=addMessage;
+  addMessage=function(role,text,meta){ _addMessage(role,text,meta); if(role==='agent') hablar(text); };
+
+  // ── Panel lateral: cambios recientes ──
+  const cambiosPanel=$('cambiosPanel'), cambiosLista=$('cambiosLista'), cambiosDias=$('cambiosDias');
+  async function cargarCambios(){
+    cambiosLista.innerHTML='<div style="color:#7d93a8;padding:12px">Cargando…</div>';
+    try{
+      const res=await fetch(apiBase+'/cambios?dias='+(cambiosDias?cambiosDias.value:30)+'&limite=80');
+      const data=await res.json(); const items=(data.cambios||[]);
+      if(!items.length){ cambiosLista.innerHTML='<div style="color:#7d93a8;padding:12px">Sin cambios en el periodo.</div>'; return; }
+      cambiosLista.innerHTML='';
+      items.forEach(c=>{
+        const up=((c.tipo||'').toUpperCase().indexOf('AUMENT')>=0);
+        const pct=(c.pct==null?'':((c.pct>0?'+':'')+c.pct+'%'));
+        const el=document.createElement('div'); el.className='cambio';
+        el.innerHTML='<div class="top"><span class="dest"></span><span class="pct '+(up?'up':'down')+'"></span></div><div class="ven"></div><div class="rate"></div><div class="fec"></div>';
+        el.querySelector('.dest').textContent=c.destino||'';
+        el.querySelector('.pct').textContent=pct;
+        el.querySelector('.ven').textContent=c.vendor||'';
+        el.querySelector('.rate').textContent=(c.rate_ant||'?')+'  →  '+(c.rate_new||'?');
+        el.querySelector('.fec').textContent=(c.fecha||'')+'  ·  '+(c.tipo||'');
+        cambiosLista.appendChild(el);
+      });
+    }catch(e){ cambiosLista.innerHTML='<div style="color:#ff8f8f;padding:12px">No se pudo cargar.</div>'; }
+  }
+  const cambiosToggle=$('cambiosToggle'), cambiosClose=$('cambiosClose');
+  if(cambiosToggle) cambiosToggle.addEventListener('click',()=>{ cambiosPanel.classList.add('open'); cargarCambios(); });
+  if(cambiosClose) cambiosClose.addEventListener('click',()=>cambiosPanel.classList.remove('open'));
+  if(cambiosDias) cambiosDias.addEventListener('change',cargarCambios);
 
   // ── Estado inicial ──────────────────────────────────
   addMessage('agent', 'Hola, soy el Asistente de Tarifas 10TEL. Puedo consultar precios de proveedores, verificar la configuracion de routing (prioridad y limites) y analizar el historico de cambios de tarifas, ademas de generar reportes ejecutivos. Prueba una de las sugerencias de abajo.');

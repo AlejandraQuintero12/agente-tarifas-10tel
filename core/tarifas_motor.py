@@ -288,3 +288,23 @@ def rates_destino(destino):
     if pats: d=d[~d["vendor"].map(lambda v: any(p in _norm(v) for p in pats))]
     g=d.groupby(["vendor","moneda"],as_index=False)["rate_vendor_num"].min().rename(columns={"rate_vendor_num":"rate"})
     return g[["vendor","rate","moneda"]]
+
+
+def cambios_json(dias=30, limite=60):
+    """Cambios recientes del histórico como lista de dicts, para el panel lateral del frontend."""
+    if not os.path.exists(HIST): return []
+    df=pd.read_csv(HIST,dtype=str,keep_default_na=False)
+    df["pctnum"]=pd.to_numeric(df["pct"],errors="coerce")
+    colf="fecha_registro" if "fecha_registro" in df.columns else "fecha_efectiva"
+    if dias:
+        corte=pd.Timestamp.today().normalize()-pd.Timedelta(days=int(dias))
+        df=df[pd.to_datetime(df[colf],errors="coerce")>=corte]
+    df["forden"]=pd.to_datetime(df[colf],errors="coerce")
+    df["apnum"]=df["pctnum"].abs()
+    df=df.sort_values(["forden","apnum"],ascending=[False,False],na_position="last")
+    out=[]
+    for r in df.head(int(limite)).itertuples(index=False):
+        out.append({"fecha": getattr(r,"fecha_efectiva",""), "vendor": r.vendor, "destino": r.destino,
+                    "rate_ant": r.rate_ant, "rate_new": r.rate_new,
+                    "pct": (round(r.pctnum*100,1) if pd.notna(r.pctnum) else None), "tipo": r.tipo})
+    return out
