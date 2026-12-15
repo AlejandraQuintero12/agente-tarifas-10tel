@@ -314,25 +314,48 @@ def tendencia_json(proveedor=None, destino=None, dias=400, limite=40):
     """Serie de cambios de precio de un proveedor a un destino (del histórico), con veredicto
     de estabilidad y dirección. Alimenta el panel de tendencia del frontend.
 
-    Devuelve: estado (ESTABLE/SUBIDA/BAJA), puntos (tarifas en orden cronológico para el
-    mini gráfico), cambios (lista, más reciente primero), rate_ini/rate_fin y pct_total.
+    Búsqueda por palabras: cada palabra debe aparecer en el nombre (con sinónimos MOBILE/FIXED).
+    Si escribes el nombre exacto, filtra exacto. Si no hay coincidencia, devuelve sugerencias.
     """
     base = {"estado": "SIN_DATOS", "proveedor": proveedor, "destino": destino,
-            "n": 0, "puntos": [], "cambios": [], "rate_ini": None, "rate_fin": None, "pct_total": None}
+            "n": 0, "puntos": [], "cambios": [], "rate_ini": None, "rate_fin": None,
+            "pct_total": None, "sugerencias": []}
     if not os.path.exists(HIST):
         return base
     df = pd.read_csv(HIST, dtype=str, keep_default_na=False)
+    df["_vn"] = df["vendor"].map(_norm)
+    df["_dc"] = df["destino"].map(_canon)
+
     if proveedor:
-        pv = _norm(proveedor)
-        df = df[df["vendor"].map(lambda v: pv in _norm(v))]
+        vtoks = _norm(proveedor).split()
+        df = df[df["_vn"].map(lambda v: all(t in v for t in vtoks))]
+        if df.empty:
+            base["estado"] = "SIN_COINCIDENCIA"
+            base["mensaje"] = "No encontré ese proveedor en el histórico. Revisa el nombre."
+            return base
+
+    pool = df  # ya filtrado por proveedor; sirve para sugerencias
     if destino:
-        dn = _norm(destino)
-        df = df[df["destino"].map(lambda d: dn in _norm(d))]
+        dcanon = _canon(destino)
+        dtoks = dcanon.split()
+        exact = df[df["_dc"] == dcanon]
+        dmatch = exact if not exact.empty else df[df["_dc"].map(lambda d: all(t in d.split() or t in d for t in dtoks))]
+        if dmatch.empty:
+            first = (dtoks or [""])[0]
+            cand = pool[pool["_dc"].map(lambda d: first and (first in d.split() or first in d))]
+            base["estado"] = "SIN_COINCIDENCIA"
+            base["sugerencias"] = sorted(cand["destino"].unique().tolist())[:12]
+            base["mensaje"] = ("No encontré «%s» para ese proveedor." % destino) + \
+                (" Prueba con uno de los nombres reales de abajo." if base["sugerencias"] else " Revisa el nombre del destino.")
+            return base
+        df = dmatch
     if df.empty:
         base["estado"] = "ESTABLE"
         base["mensaje"] = "Sin cambios registrados para ese proveedor y destino."
         return base
+
     colf = "fecha_registro" if "fecha_registro" in df.columns else "fecha_efectiva"
+    df = df.copy()
     df["forden"] = pd.to_datetime(df[colf], errors="coerce")
     if dias:
         corte = pd.Timestamp.today().normalize() - pd.Timedelta(days=int(dias))
@@ -366,5 +389,5 @@ def tendencia_json(proveedor=None, destino=None, dias=400, limite=40):
         elif rate_fin < rate_ini:
             estado = "BAJA"
     return {"estado": estado, "proveedor": proveedor, "destino": destino, "n": len(cambios),
-            "puntos": puntos, "cambios": list(reversed(cambios)),
+            "puntos": puntos, "cambios": list(reversed(cambios)), "sugerencias": [],
             "rate_ini": rate_ini, "rate_fin": rate_fin, "pct_total": pct_total}
