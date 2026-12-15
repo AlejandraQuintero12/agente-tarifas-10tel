@@ -308,3 +308,63 @@ def cambios_json(dias=30, limite=60):
                     "rate_ant": r.rate_ant, "rate_new": r.rate_new,
                     "pct": (round(r.pctnum*100,1) if pd.notna(r.pctnum) else None), "tipo": r.tipo})
     return out
+
+
+def tendencia_json(proveedor=None, destino=None, dias=400, limite=40):
+    """Serie de cambios de precio de un proveedor a un destino (del histórico), con veredicto
+    de estabilidad y dirección. Alimenta el panel de tendencia del frontend.
+
+    Devuelve: estado (ESTABLE/SUBIDA/BAJA), puntos (tarifas en orden cronológico para el
+    mini gráfico), cambios (lista, más reciente primero), rate_ini/rate_fin y pct_total.
+    """
+    base = {"estado": "SIN_DATOS", "proveedor": proveedor, "destino": destino,
+            "n": 0, "puntos": [], "cambios": [], "rate_ini": None, "rate_fin": None, "pct_total": None}
+    if not os.path.exists(HIST):
+        return base
+    df = pd.read_csv(HIST, dtype=str, keep_default_na=False)
+    if proveedor:
+        pv = _norm(proveedor)
+        df = df[df["vendor"].map(lambda v: pv in _norm(v))]
+    if destino:
+        dn = _norm(destino)
+        df = df[df["destino"].map(lambda d: dn in _norm(d))]
+    if df.empty:
+        base["estado"] = "ESTABLE"
+        base["mensaje"] = "Sin cambios registrados para ese proveedor y destino."
+        return base
+    colf = "fecha_registro" if "fecha_registro" in df.columns else "fecha_efectiva"
+    df["forden"] = pd.to_datetime(df[colf], errors="coerce")
+    if dias:
+        corte = pd.Timestamp.today().normalize() - pd.Timedelta(days=int(dias))
+        df = df[df["forden"] >= corte]
+    if df.empty:
+        base["estado"] = "ESTABLE"
+        base["mensaje"] = "Sin cambios en el periodo para ese proveedor y destino."
+        return base
+    df["pctnum"] = pd.to_numeric(df["pct"], errors="coerce")
+    df["r_ant"] = pd.to_numeric(df["rate_ant"], errors="coerce")
+    df["r_new"] = pd.to_numeric(df["rate_new"], errors="coerce")
+    df = df.sort_values("forden", na_position="last").tail(int(limite))
+    puntos, cambios = [], []
+    first = df.iloc[0]
+    if pd.notna(first["r_ant"]):
+        puntos.append(round(float(first["r_ant"]), 6))
+    for r in df.itertuples(index=False):
+        if pd.notna(r.r_new):
+            puntos.append(round(float(r.r_new), 6))
+        cambios.append({"fecha": getattr(r, "fecha_efectiva", ""), "vendor": r.vendor,
+                        "destino": r.destino, "rate_ant": r.rate_ant, "rate_new": r.rate_new,
+                        "pct": (round(r.pctnum * 100, 1) if pd.notna(r.pctnum) else None),
+                        "tipo": r.tipo})
+    rate_ini = puntos[0] if puntos else None
+    rate_fin = puntos[-1] if puntos else None
+    estado, pct_total = "ESTABLE", None
+    if rate_ini is not None and rate_fin is not None and rate_ini > 0:
+        pct_total = round((rate_fin - rate_ini) / rate_ini * 100, 1)
+        if rate_fin > rate_ini:
+            estado = "SUBIDA"
+        elif rate_fin < rate_ini:
+            estado = "BAJA"
+    return {"estado": estado, "proveedor": proveedor, "destino": destino, "n": len(cambios),
+            "puntos": puntos, "cambios": list(reversed(cambios)),
+            "rate_ini": rate_ini, "rate_fin": rate_fin, "pct_total": pct_total}

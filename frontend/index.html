@@ -431,6 +431,22 @@
 .cambio .up{background:#3a1b1b;color:#ff8f8f}
 .cambio .down{background:#14301f;color:#86e0a8}
 .cambio .fec{color:#7d93a8;font-size:11px;margin-top:3px}
+.drawer.left{right:auto;left:0;border-left:none;border-right:1px solid #22303f;box-shadow:8px 0 26px rgba(0,0,0,.4);transform:translateX(-100%)}
+.drawer.left.open{transform:translateX(0)}
+.tend-form{padding:11px 14px;border-bottom:1px solid #1c2733;display:flex;flex-direction:column;gap:7px}
+.tend-form input{font-family:var(--font-mono);font-size:12.5px;padding:8px 10px;border-radius:6px;border:1px solid #2a3a4c;background:#152030;color:#e8eef5}
+.tend-form button{align-self:flex-start;background:#1d5fd6;color:#fff;border:none;border-radius:6px;padding:7px 15px;font-size:12.5px;cursor:pointer}
+.tend-form button:hover{background:#2a6fe8}
+.veredicto{display:flex;align-items:center;gap:10px;padding:13px 14px 4px;flex-wrap:wrap}
+.veredicto .chip{font-weight:700;padding:4px 13px;border-radius:12px;font-size:13.5px}
+.veredicto .chip.sub{background:#3a1b1b;color:#ff8f8f}
+.veredicto .chip.baja{background:#14301f;color:#86e0a8}
+.veredicto .chip.est{background:#1f2a38;color:#9fb2c4}
+.veredicto .pct{font-variant-numeric:tabular-nums;color:#c7d4e2;font-size:12px}
+.spark{padding:2px 14px 10px}
+.spark svg{height:60px;width:100%;display:block}
+.readbtn{margin-top:5px;background:transparent;border:1px solid #2a3a4c;color:#8fa6ba;border-radius:12px;padding:2px 10px;font-size:11px;cursor:pointer;line-height:1.7}
+.readbtn:hover{color:#e8eef5;border-color:#3a5570}
 </style>
 </head>
 <body>
@@ -447,8 +463,9 @@
       <span class="sub" id="statusSub">conectando…</span>
     </div>
     <div class="spacer"></div>
+    <button class="icon-btn" id="tendToggle" title="Tendencia de precio" aria-label="Tendencia de precio">📈</button>
     <button class="icon-btn" id="cambiosToggle" title="Cambios recientes" aria-label="Cambios recientes">📋</button>
-    <button class="icon-btn" id="vozToggle" title="Leer respuestas en voz alta" aria-label="Voz">🔊</button>
+    <button class="icon-btn" id="vozToggle" title="Auto-leer cada respuesta (opcional)" aria-label="Auto-leer">🔊</button>
     <button class="icon-btn" id="settingsToggle" title="Configuración" aria-label="Configuración"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
   </header>
 
@@ -517,6 +534,16 @@
   </div>
 </div>
 
+<aside class="drawer left" id="tendPanel" aria-hidden="true">
+  <div class="dh">📈 Tendencia de precio <span class="x" id="tendClose">✕</span></div>
+  <div class="tend-form">
+    <input id="tendProv" type="text" placeholder="Proveedor (ej. Telecom Italia)" autocomplete="off">
+    <input id="tendDest" type="text" placeholder="Destino (ej. ST LUCIA)" autocomplete="off">
+    <button id="tendVer" type="button">Ver tendencia</button>
+  </div>
+  <div class="lista" id="tendResultado"><div style="color:#7d93a8;padding:14px">Escribe proveedor y destino, y pulsa «Ver tendencia».</div></div>
+</aside>
+
 <aside class="drawer" id="cambiosPanel" aria-hidden="true">
   <div class="dh">📋 Cambios recientes <span class="x" id="cambiosClose">✕</span></div>
   <div class="filtro">Últimos <select id="cambiosDias"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="90">90 días</option><option value="3650">todo</option></select></div>
@@ -581,6 +608,17 @@
     bubble.className = 'bubble';
     bubble.textContent = text;
     wrap.appendChild(bubble);
+
+    if (role === 'agent' && window.speechSynthesis) {
+      const rd = document.createElement('button');
+      rd.className = 'readbtn'; rd.type = 'button';
+      rd.textContent = '\ud83d\udd0a Leer'; rd.title = 'Leer esta respuesta en voz alta';
+      rd.addEventListener('click', () => {
+        if (window.speechSynthesis.speaking) { speechSynthesis.cancel(); }
+        else { decir(text); }
+      });
+      wrap.appendChild(rd);
+    }
 
     if (meta) {
       const metaEl = document.createElement('div');
@@ -833,7 +871,8 @@
   const vozToggle=$('vozToggle');
   function pintarTTS(){ if(vozToggle) vozToggle.style.opacity = ttsOn?'1':'0.4'; }
   if(vozToggle){ pintarTTS(); vozToggle.addEventListener('click',()=>{ ttsOn=!ttsOn; store.set('agentTTS',ttsOn?'1':'0'); pintarTTS(); if(!ttsOn && window.speechSynthesis) speechSynthesis.cancel(); }); }
-  function hablar(texto){ if(!ttsOn||!window.speechSynthesis||!texto) return; try{ const lc=localeVoz(); const u=new SpeechSynthesisUtterance(String(texto).slice(0,600)); u.lang=lc; const vs=speechSynthesis.getVoices()||[]; const v=vs.find(x=>x.lang&&x.lang.toLowerCase()===lc.toLowerCase())||vs.find(x=>x.lang&&x.lang.toLowerCase().slice(0,2)===lc.slice(0,2)); if(v) u.voice=v; u.rate=1.05; speechSynthesis.cancel(); speechSynthesis.speak(u);}catch(e){} }
+  function decir(texto){ if(!window.speechSynthesis||!texto) return; try{ const lc=localeVoz(); const u=new SpeechSynthesisUtterance(String(texto).slice(0,600)); u.lang=lc; const vs=speechSynthesis.getVoices()||[]; const v=vs.find(x=>x.lang&&x.lang.toLowerCase()===lc.toLowerCase())||vs.find(x=>x.lang&&x.lang.toLowerCase().slice(0,2)===lc.slice(0,2)); if(v) u.voice=v; u.rate=1.05; speechSynthesis.cancel(); speechSynthesis.speak(u);}catch(e){} }
+  function hablar(texto){ if(ttsOn) decir(texto); }
   const _addMessage=addMessage;
   addMessage=function(role,text,meta){ _addMessage(role,text,meta); if(role==='agent') hablar(text); };
 
@@ -864,6 +903,53 @@
   if(cambiosToggle) cambiosToggle.addEventListener('click',()=>{ cambiosPanel.classList.add('open'); cargarCambios(); });
   if(cambiosClose) cambiosClose.addEventListener('click',()=>cambiosPanel.classList.remove('open'));
   if(cambiosDias) cambiosDias.addEventListener('change',cargarCambios);
+
+  // ── Panel lateral izquierdo: tendencia de precio ──
+  const tendPanel=$('tendPanel'), tendToggle=$('tendToggle'), tendClose=$('tendClose');
+  const tendProv=$('tendProv'), tendDest=$('tendDest'), tendVer=$('tendVer'), tendResultado=$('tendResultado');
+  function abrirTend(v){ if(!tendPanel) return; tendPanel.classList.toggle('open',v); tendPanel.setAttribute('aria-hidden', v?'false':'true'); }
+  if(tendToggle) tendToggle.addEventListener('click',()=>abrirTend(!tendPanel.classList.contains('open')));
+  if(tendClose) tendClose.addEventListener('click',()=>abrirTend(false));
+  function sparkline(pts){
+    if(!pts||pts.length<2) return '';
+    const w=300,h=60,p=6,mn=Math.min(...pts),mx=Math.max(...pts),rg=(mx-mn)||1;
+    const X=i=>p+i*(w-2*p)/(pts.length-1), Y=v=>h-p-((v-mn)/rg)*(h-2*p);
+    const d=pts.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
+    const col=pts[pts.length-1]>pts[0]?'#ff8f8f':(pts[pts.length-1]<pts[0]?'#86e0a8':'#9fb2c4');
+    return '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="2"/><circle cx="'+X(pts.length-1).toFixed(1)+'" cy="'+Y(pts[pts.length-1]).toFixed(1)+'" r="3" fill="'+col+'"/></svg>';
+  }
+  async function verTendencia(){
+    const pr=(tendProv.value||'').trim(), de=(tendDest.value||'').trim();
+    if(!pr && !de){ tendResultado.innerHTML='<div style="color:#ff8f8f;padding:14px">Escribe al menos un proveedor o un destino.</div>'; return; }
+    tendResultado.innerHTML='<div style="color:#7d93a8;padding:14px">Consultando…</div>';
+    try{
+      const q=new URLSearchParams({proveedor:pr,destino:de});
+      const res=await fetch((apiBase||'')+'/tendencia?'+q.toString());
+      const d=await res.json();
+      const est=d.estado||'SIN_DATOS';
+      const cls=est==='SUBIDA'?'sub':(est==='BAJA'?'baja':'est');
+      const txt=est==='SUBIDA'?'↑ Subió':(est==='BAJA'?'↓ Bajó':(est==='ESTABLE'?'= Estable':'Sin datos'));
+      let html='<div class="veredicto"><span class="chip '+cls+'">'+txt+'</span>';
+      if(d.pct_total!=null) html+='<span class="pct">'+(d.pct_total>0?'+':'')+d.pct_total+'% en total · '+d.rate_ini+' → '+d.rate_fin+'</span>';
+      html+='</div>';
+      if(d.puntos&&d.puntos.length>1) html+='<div class="spark">'+sparkline(d.puntos)+'</div>';
+      if(d.mensaje) html+='<div style="color:#9fb2c4;padding:4px 14px 10px;font-size:12px">'+d.mensaje+'</div>';
+      if(d.cambios&&d.cambios.length){
+        html+='<div style="color:#8fa6ba;padding:4px 14px;font-size:11.5px">'+d.n+' cambio(s) · más reciente primero</div>';
+        d.cambios.forEach(c=>{
+          const up=(c.pct!=null&&c.pct>0), k=up?'up':'down';
+          html+='<div class="cambio"><div class="top"><span class="dest">'+(c.destino||'')+'</span>'
+            +(c.pct!=null?'<span class="pct '+k+'">'+(c.pct>0?'+':'')+c.pct+'%</span>':'')+'</div>'
+            +'<div class="ven">'+(c.vendor||'')+'</div>'
+            +'<div class="rate">'+(c.rate_ant||'')+' → '+(c.rate_new||'')+'</div>'
+            +'<div class="fec">'+(c.fecha||'')+'</div></div>';
+        });
+      }
+      tendResultado.innerHTML=html;
+    }catch(e){ tendResultado.innerHTML='<div style="color:#ff8f8f;padding:14px">No se pudo consultar la tendencia.</div>'; }
+  }
+  if(tendVer) tendVer.addEventListener('click',verTendencia);
+  [tendProv,tendDest].forEach(el=>{ if(el) el.addEventListener('keydown',ev=>{ if(ev.key==='Enter') verTendencia(); }); });
 
   // ── Estado inicial ──────────────────────────────────
   addMessage('agent', 'Hola, soy el Asistente de Tarifas 10TEL. Puedo consultar precios de proveedores, verificar la configuracion de routing (prioridad y limites) y analizar el historico de cambios de tarifas, ademas de generar reportes ejecutivos. Prueba una de las sugerencias de abajo.');
