@@ -451,6 +451,46 @@
 .sugs a{background:#152030;border:1px solid #2a3a4c;color:#bcd0e2;border-radius:12px;padding:3px 10px;font-size:11.5px;cursor:pointer;text-decoration:none}
 .sugs a:hover{border-color:#3a5570;color:#fff}
 .ajuste-ok{color:#86e0a8;font-size:12px;padding:4px 2px 0;opacity:0;transition:opacity .3s}
+
+/* ───────── Tema claro (mantiene azules corporativos) ───────── */
+html[data-theme="light"]{
+  --bg:#e9f1f9;
+  --bg-glow-cyan: rgba(45,168,239,.12);
+  --bg-glow-gold: rgba(22,112,173,.08);
+  --surface: rgba(255,255,255,.9);
+  --surface-solid:#ffffff;
+  --surface-2:#eef4fb;
+  --border-soft: rgba(14,58,95,.16);
+  --text:#12263a;
+  --text-muted:#51677e;
+}
+html[data-theme="light"] .settings{background:#eef4fb}
+html[data-theme="light"] .field input,
+html[data-theme="light"] .field select,
+html[data-theme="light"] textarea#input{background:#ffffff}
+html[data-theme="light"] .chip:hover{color:var(--accent)}
+html[data-theme="light"] .drawer{background:#f3f7fc;border-left-color:#d4e2ef;box-shadow:-8px 0 26px rgba(14,58,95,.12)}
+html[data-theme="light"] .drawer.left{border-left:none;border-right:1px solid #d4e2ef;box-shadow:8px 0 26px rgba(14,58,95,.12)}
+html[data-theme="light"] .drawer .dh{color:#12263a;border-bottom-color:#dbe6f1}
+html[data-theme="light"] .drawer .dh .x{color:#5c748c}
+html[data-theme="light"] .drawer .filtro{color:#4d637c;border-bottom-color:#e2eaf2}
+html[data-theme="light"] .drawer .filtro select{background:#ffffff;color:#12263a;border-color:#cdddee}
+html[data-theme="light"] .cambio{background:#ffffff;border-color:#dbe6f1;color:#28415b}
+html[data-theme="light"] .cambio .dest{color:#12263a}
+html[data-theme="light"] .cambio .ven{color:#5c748c}
+html[data-theme="light"] .cambio .fec{color:#7a8ca0}
+html[data-theme="light"] .cambio .up{background:#fdeaea;color:#c0392b}
+html[data-theme="light"] .cambio .down{background:#e5f6ec;color:#1e7a48}
+html[data-theme="light"] .tend-form{border-bottom-color:#e2eaf2}
+html[data-theme="light"] .tend-form input{background:#ffffff;color:#12263a;border-color:#cdddee}
+html[data-theme="light"] .veredicto .chip.sub{background:#fdeaea;color:#c0392b}
+html[data-theme="light"] .veredicto .chip.baja{background:#e5f6ec;color:#1e7a48}
+html[data-theme="light"] .veredicto .chip.est{background:#e9eff6;color:#4d637c}
+html[data-theme="light"] .veredicto .pct{color:#3b5068}
+html[data-theme="light"] .readbtn{border-color:#cdddee;color:#5c748c}
+html[data-theme="light"] .readbtn:hover{color:#12263a;border-color:#9bb6d2}
+html[data-theme="light"] .sugs a{background:#ffffff;border-color:#cdddee;color:#2b4a68}
+html[data-theme="light"] .ajuste-ok{color:#1e7a48}
 </style>
 </head>
 <body>
@@ -470,6 +510,7 @@
     <button class="icon-btn" id="tendToggle" title="Tendencia de precio" aria-label="Tendencia de precio">📈</button>
     <button class="icon-btn" id="cambiosToggle" title="Cambios recientes" aria-label="Cambios recientes">📋</button>
     <button class="icon-btn" id="vozToggle" title="Auto-leer cada respuesta (opcional)" aria-label="Auto-leer">🔊</button>
+    <button class="icon-btn" id="themeToggle" title="Tema claro / oscuro" aria-label="Tema">🌙</button>
     <button class="icon-btn" id="settingsToggle" title="Configuración" aria-label="Configuración"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
   </header>
 
@@ -571,6 +612,12 @@
     get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
+
+  // ── Tema claro/oscuro ──
+  const themeToggle=$('themeToggle');
+  function pintarTema(){ const t=store.get('tema','dark')==='light'?'light':'dark'; document.documentElement.setAttribute('data-theme',t); if(themeToggle) themeToggle.textContent = t==='light' ? '☀️' : '🌙'; }
+  pintarTema();
+  if(themeToggle) themeToggle.addEventListener('click',()=>{ store.set('tema', store.get('tema','dark')==='light'?'dark':'light'); pintarTema(); });
 
   function defaultApiBase() {
     if (location.protocol.startsWith('http') && location.hostname !== '' ) {
