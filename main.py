@@ -22,10 +22,10 @@
 ============================================================
 """
 
-import os
+import os, base64, secrets
 from pathlib import Path
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
@@ -82,6 +82,33 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ═══════════════════════════════════════════════════════════
+#  CONTROL DE ACCESO — usuario y contraseña (HTTP Basic Auth)
+#  Se activa SOLO si defines APP_USER y APP_PASSWORD (variables
+#  de entorno / Railway). Sin ellas, el agente queda abierto.
+#  /health se excluye para que el health check de Railway pase.
+# ═══════════════════════════════════════════════════════════
+APP_USER = os.getenv("APP_USER", "")
+APP_PASSWORD = os.getenv("APP_PASSWORD", "")
+
+
+@app.middleware("http")
+async def control_acceso(request: Request, call_next):
+    if not (APP_USER and APP_PASSWORD):
+        return await call_next(request)                      # sin credenciales -> abierto
+    if request.url.path.startswith("/health"):
+        return await call_next(request)                      # health check de Railway
+    cabecera = request.headers.get("Authorization", "")
+    if cabecera.startswith("Basic "):
+        try:
+            usuario, _, clave = base64.b64decode(cabecera[6:]).decode("utf-8").partition(":")
+        except Exception:
+            usuario = clave = ""
+        if secrets.compare_digest(usuario, APP_USER) and secrets.compare_digest(clave, APP_PASSWORD):
+            return await call_next(request)                  # credenciales correctas
+    return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="10TEL"'})
 
 
 # ═══════════════════════════════════════════════════════════

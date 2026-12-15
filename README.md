@@ -105,6 +105,20 @@ AGENT_ROLE=asistente de operaciones de tarifas VoIP de 10TEL
 
 El proveedor de LLM es intercambiable (`groq`, `claude`, `ollama`) vía `s6_llm_factory.py`.
 
+### Control de acceso (opcional)
+
+El agente puede protegerse con **usuario y contraseña** (HTTP Basic Auth). Se activa solo si
+defines ambas variables; sin ellas, queda abierto.
+
+```
+APP_USER=tu_usuario
+APP_PASSWORD=tu_clave
+```
+
+En local: agrégalas al `.env` y reinicia `uvicorn`. En producción: configúralas en las
+Variables de Railway y redesplega. El navegador pedirá las credenciales al entrar. El endpoint
+`/health` queda excluido para que el health check de Railway siga funcionando.
+
 ## Ejecución local (paso a paso)
 
 1. **Clonar el repositorio**
