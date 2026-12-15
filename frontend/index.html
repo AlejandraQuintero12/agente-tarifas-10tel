@@ -450,6 +450,7 @@
 .sugs{padding:6px 14px 12px;display:flex;flex-wrap:wrap;gap:6px}
 .sugs a{background:#152030;border:1px solid #2a3a4c;color:#bcd0e2;border-radius:12px;padding:3px 10px;font-size:11.5px;cursor:pointer;text-decoration:none}
 .sugs a:hover{border-color:#3a5570;color:#fff}
+.ajuste-ok{color:#86e0a8;font-size:12px;padding:4px 2px 0;opacity:0;transition:opacity .3s}
 </style>
 </head>
 <body>
@@ -489,15 +490,8 @@
     </div>
     <div class="settings-row">
       <div class="field">
-        <label for="vozLocale">Voz (acento)</label>
-        <select id="vozLocale">
-          <option value="es-CO">Español (Colombia)</option>
-          <option value="es-AR">Español (Argentina)</option>
-          <option value="es-MX">Español (México)</option>
-          <option value="es-ES">Español (España)</option>
-          <option value="en-US">English (US)</option>
-          <option value="en-GB">English (UK)</option>
-        </select>
+        <label for="vozLocale">Voz</label>
+        <select id="vozLocale"><option value="">(voces del navegador)</option></select>
       </div>
       <div class="field">
         <label for="idiomaAgente">Idioma del agente</label>
@@ -507,7 +501,9 @@
           <option value="en">English</option>
         </select>
       </div>
+      <button class="btn" id="aplicarAjustes">Aplicar</button>
     </div>
+    <div class="ajuste-ok" id="ajusteOk">✓ Ajustes aplicados</div>
   </div>
 
   <div class="log" id="log"></div>
@@ -850,19 +846,36 @@
   });
 
   // ── Ajustes de voz e idioma ──
-  const vozLocale=$('vozLocale'), idiomaAgente=$('idiomaAgente');
-  function localeVoz(){ return store.get('vozLocale','es-CO'); }
+  const vozLocale=$('vozLocale'), idiomaAgente=$('idiomaAgente'), aplicarAjustes=$('aplicarAjustes'), ajusteOk=$('ajusteOk');
+  let VOCES=[];
   function idiomaSel(){ return store.get('idiomaAgente','auto'); }
-  if(vozLocale){ vozLocale.value=localeVoz(); vozLocale.addEventListener('change',()=>store.set('vozLocale',vozLocale.value)); }
+  function vozSel(){ const n=store.get('vozNombre',''); return VOCES.find(v=>v.name===n)||null; }
+  function langVoz(){ const v=vozSel(); return (v&&v.lang)||'es-CO'; }
+  function cargarVoces(){
+    VOCES=(window.speechSynthesis?(speechSynthesis.getVoices()||[]):[]);
+    if(!vozLocale) return;
+    const esen=VOCES.filter(v=>/^(es|en)/i.test(v.lang));
+    const lista=esen.length?esen:VOCES;
+    const guardada=store.get('vozNombre','');
+    if(!lista.length){ vozLocale.innerHTML='<option value="">(sin voces en este navegador)</option>'; return; }
+    vozLocale.innerHTML='';
+    lista.forEach(v=>{ const o=document.createElement('option'); o.value=v.name; o.textContent=v.name+' — '+v.lang; vozLocale.appendChild(o); });
+    if(guardada && lista.some(v=>v.name===guardada)){ vozLocale.value=guardada; }
+    else { const def=lista.find(v=>/^es/i.test(v.lang))||lista[0]; vozLocale.value=def.name; store.set('vozNombre',def.name); }
+  }
+  if(vozLocale){ vozLocale.addEventListener('change',()=>store.set('vozNombre',vozLocale.value)); }
   if(idiomaAgente){ idiomaAgente.value=idiomaSel(); idiomaAgente.addEventListener('change',()=>store.set('idiomaAgente',idiomaAgente.value)); }
+  if(window.speechSynthesis){ cargarVoces(); speechSynthesis.onvoiceschanged=cargarVoces; }
+  function okAjuste(){ if(!ajusteOk) return; ajusteOk.style.opacity='1'; setTimeout(()=>{ ajusteOk.style.opacity='0'; },1600); }
+  if(aplicarAjustes){ aplicarAjustes.addEventListener('click',()=>{ if(vozLocale) store.set('vozNombre',vozLocale.value); if(idiomaAgente) store.set('idiomaAgente',idiomaAgente.value); okAjuste(); }); }
 
   // ── Voz: dictar (speech-to-text) ──
   const micBtn=$('micBtn');
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(SR && micBtn){
-    const rec=new SR(); rec.lang=localeVoz(); rec.interimResults=false; rec.maxAlternatives=1;
+    const rec=new SR(); rec.lang=langVoz(); rec.interimResults=false; rec.maxAlternatives=1;
     let grabando=false;
-    micBtn.addEventListener('click',()=>{ if(grabando){try{rec.stop();}catch(e){} return;} try{rec.lang=localeVoz(); rec.start();}catch(e){} });
+    micBtn.addEventListener('click',()=>{ if(grabando){try{rec.stop();}catch(e){} return;} try{rec.lang=langVoz(); rec.start();}catch(e){} });
     rec.onstart=()=>{grabando=true;micBtn.classList.add('rec');};
     rec.onend=()=>{grabando=false;micBtn.classList.remove('rec');};
     rec.onerror=()=>{grabando=false;micBtn.classList.remove('rec');};
@@ -874,7 +887,7 @@
   const vozToggle=$('vozToggle');
   function pintarTTS(){ if(vozToggle) vozToggle.style.opacity = ttsOn?'1':'0.4'; }
   if(vozToggle){ pintarTTS(); vozToggle.addEventListener('click',()=>{ ttsOn=!ttsOn; store.set('agentTTS',ttsOn?'1':'0'); pintarTTS(); if(!ttsOn && window.speechSynthesis) speechSynthesis.cancel(); }); }
-  function decir(texto){ if(!window.speechSynthesis||!texto) return; try{ const lc=localeVoz(); const u=new SpeechSynthesisUtterance(String(texto).slice(0,600)); u.lang=lc; const vs=speechSynthesis.getVoices()||[]; const v=vs.find(x=>x.lang&&x.lang.toLowerCase()===lc.toLowerCase())||vs.find(x=>x.lang&&x.lang.toLowerCase().slice(0,2)===lc.slice(0,2)); if(v) u.voice=v; u.rate=1.05; speechSynthesis.cancel(); speechSynthesis.speak(u);}catch(e){} }
+  function decir(texto){ if(!window.speechSynthesis||!texto) return; try{ const u=new SpeechSynthesisUtterance(String(texto).slice(0,600)); const v=vozSel(); if(v){ u.voice=v; u.lang=v.lang; } else { u.lang='es-CO'; } u.rate=1.05; speechSynthesis.cancel(); speechSynthesis.speak(u);}catch(e){} }
   function hablar(texto){ if(ttsOn) decir(texto); }
   const _addMessage=addMessage;
   addMessage=function(role,text,meta){ _addMessage(role,text,meta); if(role==='agent') hablar(text); };

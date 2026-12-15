@@ -311,11 +311,12 @@ def cambios_json(dias=30, limite=60):
 
 
 def tendencia_json(proveedor=None, destino=None, dias=400, limite=40):
-    """Serie de cambios de precio de un proveedor a un destino (del histórico), con veredicto
-    de estabilidad y dirección. Alimenta el panel de tendencia del frontend.
+    """Tendencia de precio de un proveedor a un destino, usando el DICCIONARIO de destinos.
 
-    Búsqueda por palabras: cada palabra debe aparecer en el nombre (con sinónimos MOBILE/FIXED).
-    Si escribes el nombre exacto, filtra exacto. Si no hay coincidencia, devuelve sugerencias.
+    - Resuelve el destino contra el índice (igual que las consultas del agente).
+    - Si hay cambios en el histórico: muestra la serie y el veredicto (subida/baja).
+    - Si el destino EXISTE en el catálogo pero no tiene cambios: 'ESTABLE' (no 'no existe').
+    - Si no se reconoce: 'SIN_COINCIDENCIA' + sugerencias reales del diccionario e histórico.
     """
     base = {"estado": "SIN_DATOS", "proveedor": proveedor, "destino": destino,
             "n": 0, "puntos": [], "cambios": [], "rate_ini": None, "rate_fin": None,
@@ -333,22 +334,36 @@ def tendencia_json(proveedor=None, destino=None, dias=400, limite=40):
             base["estado"] = "SIN_COINCIDENCIA"
             base["mensaje"] = "No encontré ese proveedor en el histórico. Revisa el nombre."
             return base
+    pool = df  # histórico ya filtrado por proveedor
 
-    pool = df  # ya filtrado por proveedor; sirve para sugerencias
     if destino:
+        try:
+            idx = _idx()
+        except Exception:
+            idx = {}
+        dids = _resolver(destino, idx) if idx else []
+        existe = bool(dids)
         dcanon = _canon(destino)
         dtoks = dcanon.split()
         exact = df[df["_dc"] == dcanon]
         dmatch = exact if not exact.empty else df[df["_dc"].map(lambda d: all(t in d.split() or t in d for t in dtoks))]
         if dmatch.empty:
             first = (dtoks or [""])[0]
-            cand = pool[pool["_dc"].map(lambda d: first and (first in d.split() or first in d))]
-            base["estado"] = "SIN_COINCIDENCIA"
-            base["sugerencias"] = sorted(cand["destino"].unique().tolist())[:12]
-            base["mensaje"] = ("No encontré «%s» para ese proveedor." % destino) + \
-                (" Prueba con uno de los nombres reales de abajo." if base["sugerencias"] else " Revisa el nombre del destino.")
+            sug_h = pool[pool["_dc"].map(lambda d: first and first in d.split())]["destino"].unique().tolist()
+            sug_c = [n for k, n in idx.items() if first and first in k.split()]
+            sug = sorted(set(list(sug_h) + sug_c))[:14]
+            base["sugerencias"] = sug
+            if existe:
+                base["estado"] = "ESTABLE"
+                base["mensaje"] = "Ese destino existe en el catálogo pero no registra cambios de precio (precio estable)."
+                if sug:
+                    base["mensaje"] += " Si buscabas uno con cambios, elige:"
+            else:
+                base["estado"] = "SIN_COINCIDENCIA"
+                base["mensaje"] = ("No encontré «%s». " % destino) + ("Prueba con uno de estos:" if sug else "Revisa el nombre del destino.")
             return base
         df = dmatch
+
     if df.empty:
         base["estado"] = "ESTABLE"
         base["mensaje"] = "Sin cambios registrados para ese proveedor y destino."
