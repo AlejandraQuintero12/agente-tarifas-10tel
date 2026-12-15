@@ -27,12 +27,14 @@ class ChatRequest(BaseModel):
     # ✏️ MODIFICA AQUÍ: agrega campos si necesitas más contexto
     mensaje:    str  = Field(..., description="Mensaje del usuario", min_length=1, max_length=2000)
     session_id: str  = Field(default="default", description="ID de sesión para memoria")
+    idioma:     str  = Field(default="auto", description="Idioma de respuesta: 'auto', 'es' o 'en'")
 
     class Config:
         json_schema_extra = {
             "example": {
                 "mensaje":    "¿Quién es más barato a Colombia Mobile Comcel?",
-                "session_id": "usuario_001"
+                "session_id": "usuario_001",
+                "idioma":     "auto"
             }
         }
 

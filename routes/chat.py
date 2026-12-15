@@ -38,6 +38,7 @@ async def chat(request: ChatRequest):
         resultado = agente_service.chat(
             mensaje=request.mensaje,
             session_id=request.session_id,
+            idioma=request.idioma,
         )
         return ChatResponse(
             respuesta=resultado["respuesta"],

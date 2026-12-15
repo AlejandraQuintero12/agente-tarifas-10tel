@@ -205,6 +205,17 @@
   }
   .field input:read-only { color: var(--text-muted); }
 
+  .field select {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    padding: 9px 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-soft);
+    background: rgba(0, 0, 0, .25);
+    color: var(--text);
+    width: 100%;
+  }
+
   .settings-row {
     display: flex;
     gap: 10px;
@@ -456,6 +467,27 @@
       </div>
       <button class="btn ghost-danger" id="newSession">Nueva conversación</button>
     </div>
+    <div class="settings-row">
+      <div class="field">
+        <label for="vozLocale">Voz (acento)</label>
+        <select id="vozLocale">
+          <option value="es-CO">Español (Colombia)</option>
+          <option value="es-AR">Español (Argentina)</option>
+          <option value="es-MX">Español (México)</option>
+          <option value="es-ES">Español (España)</option>
+          <option value="en-US">English (US)</option>
+          <option value="en-GB">English (UK)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="idiomaAgente">Idioma del agente</label>
+        <select id="idiomaAgente">
+          <option value="auto">Automático (según tu mensaje)</option>
+          <option value="es">Español</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+    </div>
   </div>
 
   <div class="log" id="log"></div>
@@ -606,7 +638,7 @@
       const res = await fetch(apiBase + '/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mensaje: text, session_id: sessionId }),
+        body: JSON.stringify({ mensaje: text, session_id: sessionId, idioma: idiomaSel() }),
       });
 
       hideTyping();
@@ -776,13 +808,20 @@
     addMessage('system', 'Nueva conversación iniciada — la memoria previa quedó fuera de esta sesión.');
   });
 
+  // ── Ajustes de voz e idioma ──
+  const vozLocale=$('vozLocale'), idiomaAgente=$('idiomaAgente');
+  function localeVoz(){ return store.get('vozLocale','es-CO'); }
+  function idiomaSel(){ return store.get('idiomaAgente','auto'); }
+  if(vozLocale){ vozLocale.value=localeVoz(); vozLocale.addEventListener('change',()=>store.set('vozLocale',vozLocale.value)); }
+  if(idiomaAgente){ idiomaAgente.value=idiomaSel(); idiomaAgente.addEventListener('change',()=>store.set('idiomaAgente',idiomaAgente.value)); }
+
   // ── Voz: dictar (speech-to-text) ──
   const micBtn=$('micBtn');
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(SR && micBtn){
-    const rec=new SR(); rec.lang='es-CO'; rec.interimResults=false; rec.maxAlternatives=1;
+    const rec=new SR(); rec.lang=localeVoz(); rec.interimResults=false; rec.maxAlternatives=1;
     let grabando=false;
-    micBtn.addEventListener('click',()=>{ if(grabando){try{rec.stop();}catch(e){} return;} try{rec.start();}catch(e){} });
+    micBtn.addEventListener('click',()=>{ if(grabando){try{rec.stop();}catch(e){} return;} try{rec.lang=localeVoz(); rec.start();}catch(e){} });
     rec.onstart=()=>{grabando=true;micBtn.classList.add('rec');};
     rec.onend=()=>{grabando=false;micBtn.classList.remove('rec');};
     rec.onerror=()=>{grabando=false;micBtn.classList.remove('rec');};
@@ -794,7 +833,7 @@
   const vozToggle=$('vozToggle');
   function pintarTTS(){ if(vozToggle) vozToggle.style.opacity = ttsOn?'1':'0.4'; }
   if(vozToggle){ pintarTTS(); vozToggle.addEventListener('click',()=>{ ttsOn=!ttsOn; store.set('agentTTS',ttsOn?'1':'0'); pintarTTS(); if(!ttsOn && window.speechSynthesis) speechSynthesis.cancel(); }); }
-  function hablar(texto){ if(!ttsOn||!window.speechSynthesis||!texto) return; try{ const u=new SpeechSynthesisUtterance(String(texto).slice(0,600)); u.lang='es-CO'; u.rate=1.05; speechSynthesis.cancel(); speechSynthesis.speak(u);}catch(e){} }
+  function hablar(texto){ if(!ttsOn||!window.speechSynthesis||!texto) return; try{ const lc=localeVoz(); const u=new SpeechSynthesisUtterance(String(texto).slice(0,600)); u.lang=lc; const vs=speechSynthesis.getVoices()||[]; const v=vs.find(x=>x.lang&&x.lang.toLowerCase()===lc.toLowerCase())||vs.find(x=>x.lang&&x.lang.toLowerCase().slice(0,2)===lc.slice(0,2)); if(v) u.voice=v; u.rate=1.05; speechSynthesis.cancel(); speechSynthesis.speak(u);}catch(e){} }
   const _addMessage=addMessage;
   addMessage=function(role,text,meta){ _addMessage(role,text,meta); if(role==='agent') hablar(text); };
 

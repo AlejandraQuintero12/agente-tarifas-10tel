@@ -25,6 +25,24 @@ from core.structured import ReporteEjecutivo
 NOMBRE_AGENTE = os.getenv("AGENT_NAME", "Asistente de Tarifas 10TEL")
 ROL_AGENTE = os.getenv("AGENT_ROLE", "asistente de operaciones de tarifas VoIP de 10TEL")
 
+# Estilo de redacción compartido por todos los nodos que responden al usuario.
+ESTILO = (
+    "Estilo de redaccion (obligatorio): formal y profesional. "
+    "Conciso: ve directo al punto, sin relleno, sin disculpas ni cortesias innecesarias. "
+    "Especifico: nombra proveedores, destinos, cifras y unidades exactas (USD/min, segundos, %); "
+    "no generalices ni uses vaguedades como 'varios' o 'algunos' cuando tengas el dato. "
+    "Claro: frases cortas, una idea por frase. "
+    "No uses emojis, signos de admiracion ni lenguaje coloquial."
+)
+
+def instruccion_idioma(idioma: str) -> str:
+    """Instrucción de idioma para los prompts, según el ajuste del usuario (auto/es/en)."""
+    if idioma == "es":
+        return "Responde SIEMPRE en español."
+    if idioma == "en":
+        return "Always respond in English, regardless of the user's language."
+    return "Responde en el MISMO idioma del mensaje del usuario (español o inglés)."
+
 def limpiar_pensamiento(texto: str) -> str:
     """Quita el bloque de razonamiento (<think>…) que algunos modelos anteponen y deja solo la respuesta."""
     if texto and "</think>" in texto:
@@ -40,6 +58,7 @@ class EstadoAgente(TypedDict):
     categoria: str
     respuesta_final: str
     fuentes: list
+    idioma: str
 
 # ───────────────────────── COORDINADOR ─────────────────────────
 def nodo_coordinador(estado: EstadoAgente) -> dict:
@@ -56,6 +75,7 @@ def nodo_coordinador(estado: EstadoAgente) -> dict:
 - reporte: pide explícitamente un reporte o informe ejecutivo estructurado.
 - conversacion: saludos o preguntas generales.
 
+Las preguntas pueden venir en español o en inglés; clasifícalas igual.
 Responde SOLO con la categoría, en minúsculas, sin explicación.
 
 Ejemplos:
@@ -98,13 +118,15 @@ def nodo_informacion(estado: EstadoAgente) -> dict:
     histórico, anomalías) y los flujos guiados. Nunca inventa cifras: todo sale del motor.
     """
     llm = crear_llm(temperature=0.0)
+    idi = instruccion_idioma(estado.get("idioma", "auto"))
     system_prompt = f"""Eres {NOMBRE_AGENTE}, {ROL_AGENTE}.
-Responde SIEMPRE en español, claro y directo.
+{idi}
+{ESTILO}
 Para CUALQUIER dato de precios, routing o histórico USA tus herramientas;
 NUNCA inventes, estimes ni calcules precios por tu cuenta.
 Si el destino viene escrito distinto (orden, mayúsculas, abreviaturas como
 'movil' o 'RM'), pásalo igual a la herramienta: ella lo entiende.
-Resume lo importante en una o dos frases además de los resultados.
+Resume lo esencial en una sola frase antes o después de los resultados; no repitas en prosa las cifras que ya muestras.
 Cuando el usuario quiera consultar precios pero falten detalles, guíalo con
 preguntas CORTAS, una a la vez: primero a qué destino; luego qué desea ver —
 el más barato, el más caro, dentro de un rango de precio, o un proveedor
@@ -129,11 +151,13 @@ Para anomalías: primero pregunta si quiere revisar las ULTIMAS TARIFAS CARGADAS
 def nodo_conversacion(estado: EstadoAgente) -> dict:
     """Nodo de charla general y ayuda (saludos, '¿qué puedes hacer?')."""
     llm = crear_llm()
+    idi = instruccion_idioma(estado.get("idioma", "auto"))
     resp = llm.invoke(
         [SystemMessage(content=f"""Eres {NOMBRE_AGENTE}, {ROL_AGENTE}.
-Responde en español, breve y amable. Si te preguntan qué puedes hacer, explica
-que consultas precios de tarifas, verificas routing (prioridad, límites) y
-analizas el histórico de cambios de los proveedores.""")]
+{idi} Sé breve y profesional.
+{ESTILO}
+Si te preguntan qué puedes hacer, explica que consultas precios de tarifas,
+verificas routing (prioridad, límites) y analizas el histórico de cambios de los proveedores.""")]
         + estado["historial"]
         + [HumanMessage(content=estado["entrada_usuario"])]
     )
@@ -144,6 +168,7 @@ def nodo_analisis(estado: EstadoAgente) -> dict:
     """Nodo de análisis en 3 pasos: Investigador (reúne datos con herramientas) → Analista
     (interpreta) → Redactor (redacta la respuesta final).
     """
+    idi = instruccion_idioma(estado.get("idioma", "auto"))
     print("  [INVESTIGADOR] recopilando datos...")
     investigador = create_agent(
         model=crear_llm(temperature=0.2), tools=TOOLS_TARIFAS,
@@ -166,7 +191,9 @@ con alta variación, cambios relevantes). Prioriza los hallazgos. Responde en es
     print("  [REDACTOR] redactando...")
     redaccion = limpiar_pensamiento(crear_llm(temperature=0.5).invoke([
         SystemMessage(content=f"""Eres {NOMBRE_AGENTE}. Convierte el análisis en una
-respuesta final clara y bien organizada para el usuario. Responde en español."""),
+respuesta final para el usuario. {idi}
+{ESTILO}
+Estructura: primero la conclusión; luego los hallazgos con su evidencia (cifras y nombres exactos)."""),
         HumanMessage(content=f"Pregunta original: {estado['entrada_usuario']}\n\n"
                               f"Análisis:\n{analisis}\n\nRedacta la respuesta final."),
     ]).content)
@@ -180,16 +207,17 @@ def nodo_reporte(estado: EstadoAgente) -> dict:
     modelo_estructurado = os.getenv("GROQ_MODEL_ESTRUCTURADO", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"))
     llm_estructurado = crear_llm(temperature=0.3, modelo=modelo_estructurado).with_structured_output(ReporteEjecutivo)
     datos = datos_reporte()
+    idi = instruccion_idioma(estado.get("idioma", "auto"))
     prompt = ChatPromptTemplate.from_messages([
         ("system", """Eres el analista de 10TEL. Genera un reporte ejecutivo ENFOCADO SOLO EN:
 1) CAMBIOS DE BILLING como movimientos de mercado (si varios proveedores cambiaron su esquema de billing, hacia cuál y en cuántos destinos).
 2) CAMBIOS EN DESTINOS QUE TIENEN UN ROUTING PLAN (no Default).
 Usa ÚNICAMENTE los datos entregados; NO inventes proveedores, destinos ni cifras.
-Si una sección no tiene datos, dilo. Responde en español, específico y accionable."""),
+Si una sección no tiene datos, dilo explícitamente. {idi} Estilo formal y conciso: frases cortas, cifras y nombres exactos, sin relleno ni emojis; cada punto debe ser accionable."""),
         ("human", "Solicitud: {solicitud}\n\nDatos del histórico de cambios:\n{datos}"),
     ])
     reporte: ReporteEjecutivo = (prompt | llm_estructurado).invoke({
-        "solicitud": estado["entrada_usuario"], "datos": datos})
+        "solicitud": estado["entrada_usuario"], "datos": datos, "idi": idi})
     salida = f"REPORTE EJECUTIVO — Tarifas VoIP 10TEL\n\n{reporte.resumen_ejecutivo}\n"
     if reporte.alertas:
         salida += "\nALERTAS:\n" + "".join(f"  - [{a.area}] {a.descripcion}\n    -> {a.accion_recomendada}\n" for a in reporte.alertas)

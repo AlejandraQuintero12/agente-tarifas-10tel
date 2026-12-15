@@ -52,7 +52,7 @@ class AgentService:
             historial.messages = historial.messages[-self._window:]
         return historial
 
-    def chat(self, mensaje: str, session_id: str = "default") -> dict:
+    def chat(self, mensaje: str, session_id: str = "default", idioma: str = "auto") -> dict:
         """Procesa un mensaje por el grafo completo del agente.
 
         El coordinador decide el camino: conversación, información (consultas con
@@ -67,6 +67,7 @@ class AgentService:
             "categoria": "",
             "respuesta_final": "",
             "fuentes": [],
+            "idioma": idioma,
         }
 
         try:
