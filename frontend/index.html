@@ -562,7 +562,7 @@ html[data-theme="light"] .ajuste-ok{color:#1e7a48}
 
   <div class="attach-bar" id="attachBar" style="display:none"></div>
   <div class="composer">
-    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none">
+    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
     <input type="file" id="statsInput" accept=".xlsx,.xls" multiple style="display:none">
     <input type="file" id="dpInput" accept=".csv" style="display:none">
     <button class="attach-btn" id="micBtn" title="Hablar (dictar)" aria-label="Hablar">🎙️</button>
@@ -781,7 +781,6 @@ html[data-theme="light"] .ajuste-ok{color:#1e7a48}
   fileInput.addEventListener('change', () => {
     const f = fileInput.files[0]; if(!f) return;
     pendingFile = f; pendingDialpeer = null; renderAttach();
-    dpInput.click();
   });
   dpInput.addEventListener('change', () => {
     const f = dpInput.files[0]; if(!f) return;
@@ -826,8 +825,9 @@ html[data-theme="light"] .ajuste-ok{color:#1e7a48}
   function enviar(text){ if (pendingFile) procesarPL(text); else if (text) sendMessage(text); }
   async function procesarPL(proveedor){
     if(!pendingFile) return;
-    if(!proveedor){ addMessage('system','Escribe el nombre del proveedor antes de enviar el PL.'); return; }
-    addMessage('user', '📎 ' + pendingFile.name + '  ·  proveedor: ' + proveedor);
+    if(!pendingDialpeer){ addMessage('system','Falta el dial peer (.csv) del proveedor. Tócalo en «elegir dial peer» en la barra de adjuntos y vuelve a enviar.'); dpInput.click(); return; }
+    if(!proveedor){ addMessage('system','Escribe el nombre del proveedor antes de enviar.'); return; }
+    addMessage('user', '📎 ' + pendingFile.name + '  +  ' + pendingDialpeer.name + '  ·  proveedor: ' + proveedor);
     input.value=''; autoResize();
     await ejecutarProcesar(proveedor);
   }
