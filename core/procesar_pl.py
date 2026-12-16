@@ -45,6 +45,25 @@ def extraer_dialpeer(vendor, out_csv):
                 m.to_csv(out_csv, mode="a", index=False, header=first); first = False
     return not first
 
+def vendors_en_dialpeer(dp_path):
+    """Lista de vendors únicos de un dial peer SUBIDO (columna 'Vendor'), para resolver el
+    proveedor contra el archivo cargado y no contra la base."""
+    def _leer(cols):
+        vs = set()
+        for ch in pd.read_csv(dp_path, dtype=str, chunksize=200000, na_filter=False, usecols=cols):
+            vs.update(x for x in ch[cols[0]].astype(str) if x.strip())
+        return sorted(vs)
+    try:
+        return _leer(["Vendor"])
+    except Exception:
+        try:
+            head = pd.read_csv(dp_path, dtype=str, nrows=0)
+            col = [c for c in head.columns if _norm(c) == "VENDOR"]
+            return _leer(col) if col else []
+        except Exception:
+            return []
+
+
 def procesar(pl_path, proveedor, tag=None, dialpeer_path=None):
     """Procesa un PL de punta a punta: resuelve el proveedor, obtiene su dial peer, corre
     mvts_rate_changes y devuelve {ok, proveedor, resumen, archivos, tag}; o {ok: False,
@@ -56,16 +75,33 @@ def procesar(pl_path, proveedor, tag=None, dialpeer_path=None):
     """
     os.makedirs(ENTRADA, exist_ok=True); os.makedirs(SALIDA, exist_ok=True)
     subido = bool(dialpeer_path and os.path.exists(dialpeer_path))
-    cands = resolver_proveedor(proveedor)
-    if not cands:
-        return {"ok": False, "error": f"No encontré el proveedor '{proveedor}' en la base."}
-    ex = [c for c in cands if _norm(c) == _norm(proveedor)]
-    if len(cands) > 1 and not ex:
-        return {"ok": False, "candidatos": cands[:8]}
-    vendor = ex[0] if ex else cands[0]
     if subido:
+        # Modo carga: el proveedor y la comparación salen del DIAL PEER SUBIDO, no de la base.
+        vends = vendors_en_dialpeer(dialpeer_path)
+        if not vends:
+            return {"ok": False, "error": "El dial peer subido no tiene columna 'Vendor' o está vacío."}
+        if len(vends) == 1:
+            vendor = vends[0]          # dial peer de un solo proveedor: lo toma automático
+        else:
+            vn = _norm(proveedor); qt = set(vn.split())
+            ex   = [v for v in vends if _norm(v) == vn]
+            sub  = [v for v in vends if qt and qt.issubset(set(_norm(v).split()))]
+            cont = [v for v in vends if vn and (vn in _norm(v) or _norm(v) in vn)]
+            cand = ex or sub or cont
+            if not cand:
+                return {"ok": False, "candidatos": vends[:8]}
+            if len(cand) > 1 and not ex:
+                return {"ok": False, "candidatos": cand[:8]}
+            vendor = (ex or cand)[0]
         dp = dialpeer_path
     else:
+        cands = resolver_proveedor(proveedor)
+        if not cands:
+            return {"ok": False, "error": f"No encontré el proveedor '{proveedor}' en la base."}
+        ex = [c for c in cands if _norm(c) == _norm(proveedor)]
+        if len(cands) > 1 and not ex:
+            return {"ok": False, "candidatos": cands[:8]}
+        vendor = ex[0] if ex else cands[0]
         dp = os.path.join(ENTRADA, "_dialpeer_tmp.csv")
         if not extraer_dialpeer(vendor, dp):
             return {"ok": False, "error": f"El proveedor '{vendor}' no está en los dial peer locales. Sube el dial peer del proveedor junto con el PL."}
