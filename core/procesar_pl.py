@@ -45,12 +45,17 @@ def extraer_dialpeer(vendor, out_csv):
                 m.to_csv(out_csv, mode="a", index=False, header=first); first = False
     return not first
 
-def procesar(pl_path, proveedor, tag=None):
-    """Procesa un PL de punta a punta: resuelve el proveedor, extrae su dial peer, corre
+def procesar(pl_path, proveedor, tag=None, dialpeer_path=None):
+    """Procesa un PL de punta a punta: resuelve el proveedor, obtiene su dial peer, corre
     mvts_rate_changes y devuelve {ok, proveedor, resumen, archivos, tag}; o {ok: False,
     candidatos:[…]} si el nombre es ambiguo; o {ok: False, error:…} si falla.
+
+    dialpeer_path: si se entrega (dial peer subido por el usuario), se usa DIRECTAMENTE y no se
+    escanean los dial_peer_*.csv del servidor — así funciona en Railway sin los 3 GB locales.
+    Si no se entrega, se extrae de los dial peer locales (modo local).
     """
     os.makedirs(ENTRADA, exist_ok=True); os.makedirs(SALIDA, exist_ok=True)
+    subido = bool(dialpeer_path and os.path.exists(dialpeer_path))
     cands = resolver_proveedor(proveedor)
     if not cands:
         return {"ok": False, "error": f"No encontré el proveedor '{proveedor}' en la base."}
@@ -58,9 +63,12 @@ def procesar(pl_path, proveedor, tag=None):
     if len(cands) > 1 and not ex:
         return {"ok": False, "candidatos": cands[:8]}
     vendor = ex[0] if ex else cands[0]
-    dp = os.path.join(ENTRADA, "_dialpeer_tmp.csv")
-    if not extraer_dialpeer(vendor, dp):
-        return {"ok": False, "error": f"El proveedor '{vendor}' no tiene filas en la base."}
+    if subido:
+        dp = dialpeer_path
+    else:
+        dp = os.path.join(ENTRADA, "_dialpeer_tmp.csv")
+        if not extraer_dialpeer(vendor, dp):
+            return {"ok": False, "error": f"El proveedor '{vendor}' no está en los dial peer locales. Sube el dial peer del proveedor junto con el PL."}
     tag = tag or re.sub(r"[^A-Za-z0-9]+", "_", vendor).strip("_").upper()
     cmd = [sys.executable, "-I", SCRIPT, "--pl", pl_path, "--dialpeer", dp,
            "--kb", KB, "--provider", vendor, "--tag", tag, "--outdir", SALIDA]

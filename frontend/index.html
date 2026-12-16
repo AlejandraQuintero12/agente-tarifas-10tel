@@ -564,6 +564,7 @@ html[data-theme="light"] .ajuste-ok{color:#1e7a48}
   <div class="composer">
     <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none">
     <input type="file" id="statsInput" accept=".xlsx,.xls" multiple style="display:none">
+    <input type="file" id="dpInput" accept=".csv" style="display:none">
     <button class="attach-btn" id="micBtn" title="Hablar (dictar)" aria-label="Hablar">🎙️</button>
     <button class="attach-btn" id="attachBtn" title="Subir PL para procesar" aria-label="Adjuntar PL">📎</button>
     <span class="prompt-mark">&gt;</span>
@@ -755,21 +756,39 @@ html[data-theme="light"] .ajuste-ok{color:#1e7a48}
   }
 
   // -- Carga y procesamiento de PLs --
-  const fileInput = $('fileInput'), attachBtn = $('attachBtn'), attachBar = $('attachBar');
-  let pendingFile = null;
-  function clearAttach(){ pendingFile=null; fileInput.value=''; attachBar.style.display='none'; input.placeholder='Escribe tu mensaje\u2026'; }
+  const fileInput = $('fileInput'), dpInput = $('dpInput'), attachBtn = $('attachBtn'), attachBar = $('attachBar');
+  let pendingFile = null, pendingDialpeer = null;
+  function clearAttach(){ pendingFile=null; pendingDialpeer=null; fileInput.value=''; dpInput.value=''; attachBar.style.display='none'; input.placeholder='Escribe tu mensaje\u2026'; }
+  function renderAttach(){
+    attachBar.innerHTML='';
+    if(!pendingFile){ attachBar.style.display='none'; return; }
+    const t = document.createElement('span');
+    if(!pendingDialpeer){
+      t.appendChild(document.createTextNode('\u{1F4CE} ' + pendingFile.name + '  \u00b7  ahora elige el dial peer (.csv)  '));
+      const pick = document.createElement('a'); pick.href='#'; pick.textContent='[elegir dial peer]';
+      pick.onclick=(e)=>{ e.preventDefault(); dpInput.click(); };
+      t.appendChild(pick);
+      input.placeholder='Falta el dial peer (.csv) del proveedor';
+    } else {
+      t.textContent = '\u{1F4CE} ' + pendingFile.name + '  +  ' + pendingDialpeer.name + '  \u00b7  escribe el proveedor y env\u00eda';
+      input.placeholder='Nombre del proveedor (ej. Telecom Italia Sparkle USD)';
+    }
+    const x = document.createElement('span'); x.className='x'; x.textContent='\u2715'; x.title='Quitar'; x.onclick=clearAttach;
+    attachBar.appendChild(t); attachBar.appendChild(x); attachBar.style.display='flex';
+    input.focus();
+  }
   attachBtn.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => {
     const f = fileInput.files[0]; if(!f) return;
-    pendingFile = f;
-    attachBar.innerHTML = '';
-    const t = document.createElement('span'); t.textContent = '\u{1F4CE} ' + f.name + '  \u00b7  escribe el proveedor y env\u00eda';
-    const x = document.createElement('span'); x.className='x'; x.textContent='\u2715'; x.title='Quitar'; x.onclick=clearAttach;
-    attachBar.appendChild(t); attachBar.appendChild(x); attachBar.style.display='flex';
-    input.placeholder='Nombre del proveedor (ej. Telecom Italia Sparkle EUR)'; input.focus();
+    pendingFile = f; pendingDialpeer = null; renderAttach();
+    dpInput.click();
+  });
+  dpInput.addEventListener('change', () => {
+    const f = dpInput.files[0]; if(!f) return;
+    pendingDialpeer = f; renderAttach();
   });
   function iniciarCargaPL(){
-    addMessage('system','Cambio de tarifas: toca 📎, elige el PL del proveedor, escribe su nombre (ej. Telecom Italia Sparkle EUR) y envía. Te entrego los 3 archivos: apertura (OPEN), cierre (CLOSE) y el reporte de cambios.');
+    addMessage('system','Cambio de tarifas: elige el PL del proveedor (.xlsx) y luego su dial peer exportado de MVTS (.csv). Escribe el nombre del proveedor y envía. Te entrego los 3 archivos: apertura (OPEN), cierre (CLOSE) y el reporte de cambios.');
     fileInput.click();
   }
   // -- Analisis de Stats (trafico + comparacion de rutas) --
@@ -816,7 +835,9 @@ html[data-theme="light"] .ajuste-ok{color:#1e7a48}
     sendBtn.disabled=true;
     addMessage('system','Procesando… (puede tardar cerca de un minuto)');
     showTyping();
-    const fd = new FormData(); fd.append('pl', pendingFile); fd.append('proveedor', proveedor);
+    const fd = new FormData(); fd.append('pl', pendingFile);
+    if(pendingDialpeer) fd.append('dialpeer', pendingDialpeer);
+    fd.append('proveedor', proveedor);
     try {
       const res = await fetch(apiBase + '/procesar', { method:'POST', body: fd });
       hideTyping();
